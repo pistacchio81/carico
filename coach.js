@@ -192,7 +192,7 @@ H.planFromWizard = p => {
 const EQN = {bil:'bilanciere', man:'manubri', mac:'macchina', cav:'cavi', cor:'corpo libero'};
 function planText(pl){
   if (!pl) return 'Nessun piano attivo.';
-  return `Piano "${pl.name}" (prossimo giorno: ${pl.days[A.S.nextDay % (pl.days.length || 1)]?.name || '-'}):\n` + pl.days.map((d, i) => `Giorno ${i + 1} "${d.name}": ` + d.items.map(it => `${A.exName(it.ex)} [${it.ex}] ${it.sets}x${it.lo}-${it.hi} RIR${it.rir} rec${it.rest}s${it.ss ? ' [SUPERSERIE col successivo]' : ''}${it.note ? ' (' + it.note + ')' : ''}`).join('; ')).join('\n');
+  return `Piano "${pl.name}" (durate stimate: ${pl.days.map(d => d.name + ' ≈' + A.estMin(d.items) + ' min').join(', ')}) (prossimo giorno: ${pl.days[A.S.nextDay % (pl.days.length || 1)]?.name || '-'}):\n` + pl.days.map((d, i) => `Giorno ${i + 1} "${d.name}": ` + d.items.map(it => `${A.exName(it.ex)} [${it.ex}] ${it.sets}x${it.lo}-${it.hi} RIR${it.rir} rec${it.rest}s${it.ss ? ' [SUPERSERIE col successivo]' : ''}${it.note ? ' (' + it.note + ')' : ''}`).join('; ')).join('\n');
 }
 function activeText(){
   const a = A.S.active; if (!a) return 'Nessun allenamento in corso.';
@@ -207,6 +207,7 @@ COME LAVORI
 - Per conoscere i dati usa gli strumenti: leggi_libreria_esercizi, leggi_storico, leggi_progressi. Non inventare mai numeri o allenamenti.
 - Per creare o cambiare il piano usa SEMPRE lo strumento proponi_piano, con il piano completo. Per cambiare la seduta in corso usa proponi_modifica_seduta. La persona vede una scheda e decide se applicarla: non dire che hai già cambiato qualcosa, di' che l'hai proposto.
 - Usa solo id esistenti presi da leggi_libreria_esercizi. Se serve un esercizio che manca, aggiungilo in nuovi_esercizi.
+- RISPETTA LA DURATA della seduta indicata nel profilo: l'app la stima con 6 min di riscaldamento + 45 s per serie + recupero dopo ogni serie (15 s dopo il primo esercizio di una superserie) + 1 min per cambio esercizio. Riempi il tempo disponibile: più minuti = più esercizi e/o più serie. proponi_piano ti restituisce la durata stimata di ogni giorno: se è lontana dall'obiettivo di oltre 10 minuti, correggi e riproponi.
 - Rep range tipici: multiarticolari 5–10, monoarticolari 8–15; RIR 0–3; 10–20 serie settimanali per muscolo come riferimento; adatta a obiettivo, esperienza e tempo disponibile.
 - Quando la persona ti dice qualcosa di duraturo (infortuni, preferenze, attrezzi disponibili, orari) salvalo con salva_nota_coach.
 - In caso di dolore acuto, sintomi strani o infortuni seri consiglia di fermarsi e sentire un medico o un fisioterapista; non fare diagnosi.
@@ -256,7 +257,8 @@ const TOOLS = [
      const data = {nome:String(d.nome).slice(0, 60), sostituisci_attivo:!!d.sostituisci_attivo && !!A.activePlan(), motivazione:d.motivazione || '', nuovi_esercizi:d.nuovi_esercizi || [],
        giorni:d.giorni.map(g => ({nome:String(g.nome).slice(0, 40), esercizi:g.esercizi.map(x => ({id:x.id, nomeVis:A.EXM[x.id]?.n || nuovi[x.id].nome, serie:Math.round(x.serie), rep_min:Math.round(x.rep_min), rep_max:Math.round(x.rep_max), rir:Math.max(0, Math.min(5, Math.round(x.rir))), recupero_s:Math.max(x.superserie_con_successivo ? 0 : 30, Math.min(420, Math.round(x.recupero_s ?? (x.superserie_con_successivo ? 20 : A.EXM[x.id]?.t === 'i' ? 90 : 150)))), nota:x.nota || '', ss:!!x.superserie_con_successivo}))}))};
      A.S.chat.push({role:'assistant', kind:'plan', data, status:'pending', t:Date.now()}); A.save(); drawMsgs();
-     return 'Proposta mostrata. La persona deciderà se applicarla con il pulsante Applica. Riassumi in poche parole la logica del piano.';
+     const durate = data.giorni.map(g => ({giorno:g.nome, minuti_stimati:A.estMin(g.esercizi.map(x => ({sets:x.serie, rest:x.recupero_s, ss:x.ss})))}));
+     return {esito:'Proposta mostrata. La persona deciderà se applicarla con il pulsante Applica. Riassumi in poche parole la logica del piano.', durata_obiettivo_min:A.S.profile?.minutes || null, durate};
    }},
   {name:'proponi_modifica_seduta', description:'Propone modifiche all’allenamento IN CORSO (sostituire, aggiungere, rimuovere un esercizio o cambiarne serie/ripetizioni). Solo se c’è un allenamento in corso.',
    inputSchema:{type:'object', required:['operazioni'], properties:{motivazione:{type:'string'}, operazioni:{type:'array', items:{type:'object', required:['tipo', 'esercizio_id'], properties:{tipo:{type:'string', enum:['sostituisci', 'aggiungi', 'rimuovi', 'parametri']}, esercizio_id:{type:'string', description:'esercizio della seduta (o da aggiungere)'}, nuovo_id:{type:'string', description:'per sostituisci'}, serie:{type:'number'}, rep_min:{type:'number'}, rep_max:{type:'number'}, rir:{type:'number'}, recupero_s:{type:'number'}}}}}},

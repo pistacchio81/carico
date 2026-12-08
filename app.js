@@ -141,28 +141,46 @@ const PAT = {
   abs:['crunch_cavo','leg_raise','ab_wheel','crunch']
 };
 const TPL = {
-  FA:{n:'Total body A', p:['squat','hpush','hpull','vpush','curl_leg','lat','bi','abs']},
-  FB:{n:'Total body B', p:['hinge','ipush','vpull','legpress','lat','tri','calf','abs']},
-  FC:{n:'Total body C', p:['lunge','vpush','hpull','hpush','curl_leg','rear','bi','tri']},
-  UA:{n:'Parte alta A', p:['hpush','hpull','vpush','vpull','lat','bi','tri','rear']},
-  UB:{n:'Parte alta B', p:['ipush','vpull','hpull','fly','lat','tri','bi','rear']},
-  LA:{n:'Gambe A', p:['squat','hinge','quadiso','curl_leg','calf','abs','glute']},
-  LB:{n:'Gambe B', p:['hingeF','legpress','lunge','curl_leg','glute','calf','abs']},
-  PU:{n:'Spinta', p:['hpush','vpush','ipush','lat','tri','fly','tri']},
-  PL:{n:'Trazione', p:['vpull','hpull','hpull','rear','bi','bi','abs']},
-  LG:{n:'Gambe', p:['squat','hinge','quadiso','curl_leg','calf','glute','abs']}
+  FA:{n:'Total body A', p:['squat','hpush','hpull','vpush','curl_leg','lat','bi','abs','rear','tri','calf']},
+  FB:{n:'Total body B', p:['hinge','ipush','vpull','legpress','lat','tri','calf','abs','hpull','rear','bi']},
+  FC:{n:'Total body C', p:['lunge','vpush','hpull','hpush','curl_leg','rear','bi','tri','abs','calf','lat']},
+  UA:{n:'Parte alta A', p:['hpush','hpull','vpush','vpull','lat','bi','tri','rear','ipush','fly','abs']},
+  UB:{n:'Parte alta B', p:['ipush','vpull','hpull','fly','lat','tri','bi','rear','hpush','bi','abs']},
+  LA:{n:'Gambe A', p:['squat','hinge','quadiso','curl_leg','calf','abs','glute','legpress','lunge','abs']},
+  LB:{n:'Gambe B', p:['hingeF','legpress','lunge','curl_leg','glute','calf','abs','quadiso','squat','abs']},
+  PU:{n:'Spinta', p:['hpush','vpush','ipush','lat','tri','fly','tri','vpush','abs']},
+  PL:{n:'Trazione', p:['vpull','hpull','hpull','rear','bi','bi','abs','vpull','rear']},
+  LG:{n:'Gambe', p:['squat','hinge','quadiso','curl_leg','calf','glute','abs','legpress','lunge']}
 };
 const SPLIT = {2:['FA','FB'], 3:['FA','FB','FC'], 4:['UA','LA','UB','LB'], 5:['UA','LA','PU','PL','LG'], 6:['PU','PL','LG','PU','PL','LG']};
 const SPLITN = {2:'Total body 2 giorni', 3:'Total body 3 giorni', 4:'Parte alta / gambe', 5:'Ibrido 5 giorni', 6:'Spinta / trazione / gambe'};
 
 const AGT = {
-  TA:{n:'Total body antagonista A', p:[['hpush','hpull'],['squat','curl_leg'],['vpush','vpull'],['bi','tri'],['lat','rear'],['calf','abs']]},
-  TB:{n:'Total body antagonista B', p:[['ipush','vpull'],['hinge','quadiso'],['fly','rear'],['tri','bi'],['legpress','curl_leg'],['calf','abs']]},
-  PS:{n:'Petto e schiena', p:[['hpush','hpull'],['ipush','vpull'],['fly','rear'],['hpush','hpull'],['abs','calf']]},
-  G:{n:'Gambe', p:[['squat','curl_leg'],['legpress','hinge'],['quadiso','curl_leg'],['lunge','glute'],['calf','abs']]},
-  SB:{n:'Spalle e braccia', p:[['vpush','vpull'],['bi','tri'],['lat','rear'],['bi','tri'],['abs','calf']]}
+  TA:{n:'Total body antagonista A', p:[['hpush','hpull'],['squat','curl_leg'],['vpush','vpull'],['bi','tri'],['lat','rear'],['calf','abs'],['ipush','vpull']]},
+  TB:{n:'Total body antagonista B', p:[['ipush','vpull'],['hinge','quadiso'],['fly','rear'],['tri','bi'],['legpress','curl_leg'],['calf','abs'],['hpush','hpull']]},
+  PS:{n:'Petto e schiena', p:[['hpush','hpull'],['ipush','vpull'],['fly','rear'],['hpush','hpull'],['abs','calf'],['bi','tri'],['ipush','vpull']]},
+  G:{n:'Gambe', p:[['squat','curl_leg'],['legpress','hinge'],['quadiso','curl_leg'],['lunge','glute'],['calf','abs'],['legpress','curl_leg'],['calf','abs']]},
+  SB:{n:'Spalle e braccia', p:[['vpush','vpull'],['bi','tri'],['lat','rear'],['bi','tri'],['abs','calf'],['vpush','vpull'],['lat','rear']]}
 };
 const AGSPLIT = {2:['TA','TB'], 3:['PS','G','SB'], 4:['PS','G','SB','TA'], 5:['PS','G','SB','TA','TB'], 6:['PS','G','SB','PS','G','SB']};
+// stima della durata di una seduta (secondi): riscaldamento, 45 s per serie, recuperi, 1 min per cambio esercizio
+const WORK = 45, WARM = 6 * 60;
+function estDay(items){ return WARM + items.reduce((t, it) => t + it.sets * (WORK + (it.ss ? 15 : it.rest)) + 60, 0); }
+const estMin = items => Math.round(estDay(items) / 60);
+// adatta le serie al tempo: aggiunge serie finché c'è tempo, ne toglie se si sfora
+function fitSets(items, budget, groups){
+  groups = groups || items.map(it => [it]);
+  const gEst = g => g.reduce((t, it) => t + WORK + (it.ss ? 15 : it.rest), 0);
+  for (let guard = 0; guard < 60; guard++) {
+    const free = budget - estDay(items);
+    const cand = groups.filter(g => g[0].sets < 5 && gEst(g) <= free).sort((a, b) => a[0].sets - b[0].sets || (EXM[b[0].ex].t === 'c') - (EXM[a[0].ex].t === 'c'));
+    if (!cand.length) break; cand[0].forEach(it => it.sets++);
+  }
+  for (let guard = 0; guard < 60 && estDay(items) > budget * 1.04; guard++) {
+    const cand = groups.filter(g => g[0].sets > 2).sort((a, b) => (EXM[a[0].ex].t === 'c') - (EXM[b[0].ex].t === 'c') || b[0].sets - a[0].sets);
+    if (!cand.length) break; cand[0].forEach(it => it.sets--);
+  }
+}
 function mkItem(ex, pr, firstC){
   const e = EXM[ex], c = e.t === 'c';
   let lo, hi;
@@ -176,27 +194,27 @@ function mkItem(ex, pr, firstC){
 }
 function generateAntagonist(pr){
   const okEq = e => pr.equip === 'completa' || ['man','cor'].includes(EXM[e]?.eq);
-  const nPairs = {45:3, 60:4, 75:4, 90:5}[pr.minutes] || 4;
   const seen = {};
   const days = AGSPLIT[pr.days].map(code => {
     const t = AGT[code]; seen[code] = (seen[code] || 0) + 1; const k = seen[code] - 1;
     const used = new Set(), cnt = {};
     const pick = pat => { const c = PAT[pat].filter(e => EXM[e] && okEq(e)); if (!c.length) return null; const d = cnt[pat] = (cnt[pat] ?? -1) + 1; for (let j = 0; j < c.length; j++) { const x = c[(k + d + j) % c.length]; if (!used.has(x)) { used.add(x); return x; } } return null; };
     let pairs = t.p.map(([a, b]) => [pick(a), pick(b)]).filter(([a, b]) => a && b);
-    let chosen = pairs.slice(0, nPairs);
-    for (const m of pr.prio || []) {
-      if (chosen.some(pp => pp.some(e => EXM[e].m.includes(m)))) continue;
-      const alt = pairs.slice(nPairs).find(pp => pp.some(e => EXM[e].m.includes(m)));
-      if (alt) chosen[chosen.length - 1] = alt;
+    const budget = (pr.minutes || 60) * 60;
+    const pri = pp => pp.some(e => (pr.prio || []).some(m => EXM[e].m.includes(m)));
+    const order = [...pairs.slice(0, 2), ...pairs.slice(2).filter(pri), ...pairs.slice(2).filter(pp => !pri(pp))];
+    const groups = [], flat = () => groups.flat();
+    for (const [a, b] of order) {
+      const ia = mkItem(a, pr, false), ib = mkItem(b, pr, false);
+      ia.sets = ib.sets = 3; ia.ss = true; ia.rest = 20; ib.rest = pr.goal === 'forza' ? 150 : 105;
+      if (groups.length >= 2 && estDay([...flat(), {...ia, sets:2}, {...ib, sets:2}]) > budget) continue;
+      groups.push([ia, ib]);
     }
-    let firstC = true; const items = [];
-    for (const [a, b] of chosen) {
-      const ia = mkItem(a, pr, firstC && EXM[a].t === 'c'), ib = mkItem(b, pr, firstC && EXM[b].t === 'c');
-      if (EXM[a].t === 'c' || EXM[b].t === 'c') firstC = false;
-      const sets = Math.max(ia.sets, ib.sets); ia.sets = ib.sets = sets;
-      ia.ss = true; ia.rest = 20; ib.rest = pr.goal === 'forza' ? 150 : 105;
-      items.push(ia, ib);
-    }
+    groups.sort((x, y) => pairs.findIndex(pp => pp[0] === x[0].ex) - pairs.findIndex(pp => pp[0] === y[0].ex));
+    let firstC = true;
+    groups.forEach(g => { if (g.some(it => EXM[it.ex].t === 'c')) { g.forEach(it => { if (EXM[it.ex].t === 'c') { const r = mkItem(it.ex, pr, firstC); it.lo = r.lo; it.hi = r.hi; } }); firstC = false; } });
+    const items = flat();
+    fitSets(items, budget, groups);
     return {id:uid(), name:t.n, items};
   });
   return {id:uid(), name:'Superserie antagoniste · ' + pr.days + ' giorni', created:dstr(), days};
@@ -204,7 +222,6 @@ function generateAntagonist(pr){
 function generatePlan(pr){
   if (pr.style === 'antagonisti') return generateAntagonist(pr);
   const okEq = e => pr.equip === 'completa' || ['man','cor'].includes(EXM[e]?.eq);
-  const nEx = {45:5, 60:6, 75:7, 90:8}[pr.minutes] || 6;
   const seen = {};
   const days = SPLIT[pr.days].map((code, di) => {
     const t = TPL[code]; seen[code] = (seen[code] || 0) + 1; const k = seen[code] - 1;
@@ -217,27 +234,16 @@ function generatePlan(pr){
       for (let j = 0; j < c.length; j++) { const cand = c[(start + j) % c.length]; if (!used.has(cand)) { ex = cand; break; } }
       if (ex) { used.add(ex); items.push(ex); }
     });
-    let chosen = items.slice(0, nEx);
-    for (const m of pr.prio || []) {
-      if (chosen.some(e => EXM[e].m.includes(m))) continue;
-      const alt = items.slice(nEx).find(e => EXM[e].m.includes(m));
-      if (alt) chosen[chosen.length - 1] = alt;
-    }
+    const budget = (pr.minutes || 60) * 60;
+    const pri = e => (pr.prio || []).some(m => EXM[e].m.includes(m));
+    const order = [...items.slice(0, 2), ...items.slice(2).filter(pri), ...items.slice(2).filter(e => !pri(e))];
+    const chosen = [];
+    for (const ex of order) { const it = mkItem(ex, pr, false); if (pr.goal === 'forza' && EXM[ex].t === 'c') it.rest = 180; it.sets = Math.min(it.sets, 3); if (chosen.length < 3 || estDay([...chosen, {...it, sets:2}]) <= budget) chosen.push(it); }
+    chosen.sort((a, b) => items.indexOf(a.ex) - items.indexOf(b.ex));
     let firstC = true;
-    return {id:uid(), name:t.n, items: chosen.map(ex => {
-      const e = EXM[ex], c = e.t === 'c';
-      let lo, hi;
-      if (pr.goal === 'forza') { if (c && firstC) { lo = 3; hi = 6; } else if (c) { lo = 6; hi = 8; } else { lo = 8; hi = 12; } }
-      else if (pr.goal === 'generale') { [lo, hi] = c ? [8, 12] : [12, 15]; }
-      else { [lo, hi] = c ? [6, 10] : [10, 15]; }
-      if (c) firstC = false;
-      let sets = pr.level === 'avanzato' && c ? 4 : 3;
-      if (pr.minutes === 45 && !c) sets = 2;
-      if ((pr.prio || []).some(m => e.m.includes(m))) sets++;
-      const rir = pr.level === 'principiante' ? 2 : (c ? 2 : 1) - (pr.level === 'avanzato' ? 1 : 0);
-      const rest = c ? (pr.goal === 'forza' ? 180 : S.settings.rest.c) : S.settings.rest.i;
-      return {ex, sets, lo, hi, rir:Math.max(0, rir), rest};
-    })};
+    chosen.forEach(it => { if (EXM[it.ex].t === 'c') { const r = mkItem(it.ex, pr, firstC); it.lo = r.lo; it.hi = r.hi; firstC = false; } });
+    fitSets(chosen, budget);
+    return {id:uid(), name:t.n, items:chosen};
   });
   return {id:uid(), name:SPLITN[pr.days], created:dstr(), days};
 }
@@ -281,7 +287,7 @@ function vOggi(){
     const di = pickDay ?? (S.nextDay % pl.days.length);
     const day = pl.days[di];
     h += `<div class="chips" role="group" aria-label="Scegli il giorno">${pl.days.map((d,i) => `<button class="chip" data-day="${i}" aria-pressed="${i===di}">${esc(d.name)}</button>`).join('')}</div>
-    <div class="card hero" style="margin-top:10px"><div class="sub">${di === S.nextDay % pl.days.length ? 'Prossimo allenamento' : 'Allenamento scelto'} · ${esc(pl.name)}</div><h2 style="font-size:40px;margin:4px 0 8px">${esc(day.name)}</h2>
+    <div class="card hero" style="margin-top:10px"><div class="sub">${di === S.nextDay % pl.days.length ? 'Prossimo allenamento' : 'Allenamento scelto'} · ${esc(pl.name)}</div><h2 style="font-size:40px;margin:4px 0 8px">${esc(day.name)}</h2>${day.items.length ? `<div class="sub" style="margin:-4px 0 6px">${day.items.length} esercizi · durata stimata ≈ ${estMin(day.items)} min</div>` : ''}
     <ul class="list">${(ssI => day.items.map((it, ii) => { const r = recommend(it.ex, 0, it, []); return `<li class="li">${window.DEMO?.has(it.ex) ? `<span class="thumb" data-demo="${it.ex}" data-xi="${it.ex}" role="button" tabindex="0" aria-label="Guarda come si fa"></span>` : ''}<div class="tx"><b>${ssTag(ssI[ii])}${esc(exName(it.ex))}</b><small>${it.sets} serie · ${it.lo}–${it.hi} reps · RIR ${it.rir}</small></div><span class="tgt">${r ? (r.w ? fnum(r.w,2)+' kg' : 'corpo') + ' × ' + r.r : 'nuovo'}</span></li>`; }).join(''))(ssInfo(day.items)) || '<li class="li sub">Nessun esercizio in questo giorno.</li>'}</ul>
     <button class="btn pri blk" id="start" style="margin-top:12px" ${S.active ? 'disabled' : ''}>Inizia ${esc(day.name)}</button></div>
     <button class="btn blk ghost" id="free">Allenamento libero</button>`;
@@ -376,7 +382,7 @@ function vPiano(){
   if (pl) {
     h += `<div class="row" style="margin-bottom:12px"><div style="flex:1"><h2 class="h2" style="margin:0">${esc(pl.name)}</h2><div class="sub">${pl.days.length} giorni · creato il ${fdate(pl.created,{day:'numeric',month:'long',year:'numeric'})}</div></div><button class="ib" id="plMenu" aria-label="Opzioni piano">${IDOTS}</button></div>`;
     pl.days.forEach((d, di) => {
-      h += `<div class="card"><div class="row"><h3 style="flex:1;font-size:24px">${esc(d.name)}</h3><button class="ib" data-dmenu="${di}" aria-label="Opzioni giorno">${IDOTS}</button></div>
+      h += `<div class="card"><div class="row"><h3 style="flex:1;font-size:24px">${esc(d.name)}${d.items.length ? ` <span class="sub" style="font-family:Barlow,sans-serif;font-size:14px;font-weight:600">≈ ${estMin(d.items)} min</span>` : ''}</h3><button class="ib" data-dmenu="${di}" aria-label="Opzioni giorno">${IDOTS}</button></div>
       <ul class="list">${(ssI => d.items.map((it, ii) => `<li class="li${ssI[ii] ? ' ssli' + (ssI[ii].last ? ' sslast' : '') : ''}" data-item="${di}:${ii}" role="button" tabindex="0" style="cursor:pointer">${window.DEMO?.has(it.ex) ? `<span class="thumb" data-demo="${it.ex}" data-xi="${it.ex}" role="button" tabindex="0" aria-label="Guarda come si fa"></span>` : ''}<div class="tx"><b>${ssTag(ssI[ii])}${esc(exName(it.ex))}</b><small>${esc(it.note || EXM[it.ex]?.m.join(', ') || '')}</small></div><span class="num" style="font-size:20px">${it.sets} × ${it.lo}–${it.hi}</span><span class="tag">RIR ${it.rir}</span></li>`).join(''))(ssInfo(d.items)) || '<li class="li sub">Vuoto</li>'}</ul>
       <button class="btn sm ghost" data-add="${di}" style="margin-top:6px">+ Aggiungi esercizio</button></div>`;
     });
@@ -788,7 +794,7 @@ $('#btnSettings').onclick = () => {
 };
 
 // ============ AVVIO ============
-window.APP = {H, DEF, get S(){ return S; }, set S(v){ S = v; }, save, render, route, toast, openModal, closeModal, shh, confirmBox, buildEx, exName, get EXM(){ return EXM; }, allEx,
+window.APP = {H, DEF, estMin, get S(){ return S; }, set S(v){ S = v; }, save, render, route, toast, openModal, closeModal, shh, confirmBox, buildEx, exName, get EXM(){ return EXM; }, allEx,
   recommend, lastSession, e1, wVol, wSets, weekKey, dstr, pdate, fdate, fnum, pnum, esc, uid, drawWorkout, activePlan, generatePlan, applyTheme,
   wkOpen: () => $('#wk').classList.contains('on'), get cur(){ return cur; }};
 if (window.COACH_INIT) window.COACH_INIT(window.APP);
