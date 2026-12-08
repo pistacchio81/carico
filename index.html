@@ -174,6 +174,13 @@ tr.done input,tr.done select{background:color-mix(in srgb,var(--ok) 14%,var(--ca
 .cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mute);gap:3px}
 .cols div i{width:100%;max-width:28px;background:var(--blue);border-radius:4px 4px 0 0;min-height:2px}
 .steps{margin:0;padding-left:20px}.steps li{margin-bottom:6px}
+.sstag{display:inline-block;font-family:var(--disp);font-size:.8em;background:var(--blue);color:#fff;border-radius:6px;padding:0 6px;margin-right:6px;vertical-align:.08em}
+.ssli{border-left:4px solid var(--blue);padding-left:10px;margin-left:-14px}
+.ssli+.ssli{border-top-style:dashed}
+.ssex{border-left:5px solid var(--blue)}
+.ssex.ssfirst{margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:1px dashed var(--line)}
+.ssex.sslast:not(.ssfirst){border-top:0;border-top-left-radius:0;border-top-right-radius:0}
+.ssband{font-size:13px;font-weight:600;color:var(--blue);margin:-4px 0 8px}
 .demo{background:var(--card);border:1px solid var(--line);border-radius:var(--r);height:230px;margin-bottom:6px;padding:6px}
 .democap{font-size:13px;color:var(--mute);margin:0 0 14px;text-align:center}
 .thumb{flex:none;width:48px;height:48px;border-radius:10px;background:var(--card2);padding:2px;border:0;cursor:pointer}

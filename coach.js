@@ -97,7 +97,7 @@ function propHTML(m, i){
   let body = '';
   if (m.kind === 'plan') {
     body = `<div class="ph"><b>${esc(d.nome)}</b><span class="sub">${d.sostituisci_attivo ? 'aggiorna il piano attivo' : 'nuovo piano'}</span></div>${d.motivazione ? `<p class="sub">${esc(d.motivazione)}</p>` : ''}`
-      + d.giorni.map(g => `<div class="pd"><b>${esc(g.nome)}</b><ul>${g.esercizi.map(x => `<li><span>${esc(x.nomeVis)}</span><span class="num">${x.serie}×${x.rep_min}–${x.rep_max} · RIR ${x.rir}</span>${x.nota ? `<small>${esc(x.nota)}</small>` : ''}</li>`).join('')}</ul></div>`).join('');
+      + d.giorni.map(g => `<div class="pd"><b>${esc(g.nome)}</b><ul>${g.esercizi.map((x, gi2) => `<li${x.ss || g.esercizi[gi2 - 1]?.ss ? ' class="pss"' : ''}><span>${x.ss || g.esercizi[gi2 - 1]?.ss ? '<b style="color:var(--blue)">↔ </b>' : ''}${esc(x.nomeVis)}</span><span class="num">${x.serie}×${x.rep_min}–${x.rep_max} · RIR ${x.rir}</span>${x.nota ? `<small>${esc(x.nota)}</small>` : ''}</li>`).join('')}</ul></div>`).join('');
   } else if (m.kind === 'session') {
     body = `<div class="ph"><b>Modifica alla seduta di oggi</b></div>${d.motivazione ? `<p class="sub">${esc(d.motivazione)}</p>` : ''}<ul>${d.operazioni.map(o => `<li>${esc(o.desc)}</li>`).join('')}</ul>`;
   }
@@ -183,7 +183,7 @@ H.askAbout = text => {
 H.planFromWizard = p => {
   const L = {ipertrofia:'aumentare la massa muscolare', forza:'aumentare la forza', generale:'migliorare la forma generale'};
   const E = {completa:'una palestra completamente attrezzata', casa:'casa, con manubri, panca e sbarra per trazioni'};
-  const t = `Creami un piano di allenamento.\n- Obiettivo: ${L[p.goal]}\n- Esperienza: ${p.level}\n- Giorni a settimana: ${p.days}\n- Durata seduta: ${p.minutes} minuti\n- Dove: ${E[p.equip]}${p.prio?.length ? `\n- Muscoli su cui insistere: ${p.prio.join(', ')}` : ''}${p.bw ? `\n- Peso corporeo: ${p.bw} kg` : ''}${p.extra ? `\n- Altro: ${p.extra}` : ''}\nSe ti manca qualcosa di importante chiedimelo, altrimenti proponimi direttamente il piano.`;
+  const t = `Creami un piano di allenamento.\n- Obiettivo: ${L[p.goal]}\n- Esperienza: ${p.level}\n- Giorni a settimana: ${p.days}\n- Durata seduta: ${p.minutes} minuti\n- Dove: ${E[p.equip]}${p.prio?.length ? `\n- Muscoli su cui insistere: ${p.prio.join(', ')}` : ''}${p.style === 'antagonisti' ? '\n- Stile: superserie a muscoli antagonisti (sono un grande fan)' : ''}${p.bw ? `\n- Peso corporeo: ${p.bw} kg` : ''}${p.extra ? `\n- Altro: ${p.extra}` : ''}\nSe ti manca qualcosa di importante chiedimelo, altrimenti proponimi direttamente il piano.`;
   const go = () => send(t);
   if (SAMPLE) go(); else if (H.engine === 'gemini') { H.pending = go; geminiSetup(); } else { A.toast('Collegamento a Claude…'); const iv = setInterval(() => { if (SAMPLE) { clearInterval(iv); A.render(); go(); } }, 400); setTimeout(() => clearInterval(iv), 20000); }
 };
@@ -192,7 +192,7 @@ H.planFromWizard = p => {
 const EQN = {bil:'bilanciere', man:'manubri', mac:'macchina', cav:'cavi', cor:'corpo libero'};
 function planText(pl){
   if (!pl) return 'Nessun piano attivo.';
-  return `Piano "${pl.name}" (prossimo giorno: ${pl.days[A.S.nextDay % (pl.days.length || 1)]?.name || '-'}):\n` + pl.days.map((d, i) => `Giorno ${i + 1} "${d.name}": ` + d.items.map(it => `${A.exName(it.ex)} [${it.ex}] ${it.sets}x${it.lo}-${it.hi} RIR${it.rir} rec${it.rest}s${it.note ? ' (' + it.note + ')' : ''}`).join('; ')).join('\n');
+  return `Piano "${pl.name}" (prossimo giorno: ${pl.days[A.S.nextDay % (pl.days.length || 1)]?.name || '-'}):\n` + pl.days.map((d, i) => `Giorno ${i + 1} "${d.name}": ` + d.items.map(it => `${A.exName(it.ex)} [${it.ex}] ${it.sets}x${it.lo}-${it.hi} RIR${it.rir} rec${it.rest}s${it.ss ? ' [SUPERSERIE col successivo]' : ''}${it.note ? ' (' + it.note + ')' : ''}`).join('; ')).join('\n');
 }
 function activeText(){
   const a = A.S.active; if (!a) return 'Nessun allenamento in corso.';
@@ -213,7 +213,7 @@ COME LAVORI
 - Il motore dell'app calcola da solo peso e ripetizioni consigliati per ogni serie in base allo storico: non serve che tu indichi i pesi nel piano.
 
 OGGI: ${A.dstr()}
-PROFILO: obiettivo ${p.goal || '?'}, esperienza ${p.level || '?'}, ${p.days || '?'} giorni/settimana, sedute da ${p.minutes || '?'} min, attrezzatura ${p.equip || '?'}, peso ${p.bw || '?'} kg${p.prio?.length ? ', priorità ' + p.prio.join(', ') : ''}${p.extra ? '. Note: ' + p.extra : ''}.
+PROFILO: obiettivo ${p.goal || '?'}, esperienza ${p.level || '?'}, ${p.days || '?'} giorni/settimana, sedute da ${p.minutes || '?'} min, attrezzatura ${p.equip || '?'}, peso ${p.bw || '?'} kg${p.prio?.length ? ', priorità ' + p.prio.join(', ') : ''}${p.extra ? '. Note: ' + p.extra : ''}.${p.style === 'antagonisti' ? '\nSTILE PREFERITO: è un grande appassionato di allenamento a muscoli antagonisti. Organizza i piani in superserie agonista/antagonista (petto–dorsali, bicipiti–tricipiti, quadricipiti–femorali, spalle anteriori–posteriori…): marca il primo esercizio di ogni coppia con superserie_con_successivo=true e dagli recupero_s 0–20; il secondo ha il recupero completo (90–150 s). Le due serie di una coppia hanno lo stesso numero di serie.' : ''}
 NOTE SALVATE: ${(S.coachNotes || []).map(n => n.t).join(' | ') || 'nessuna'}
 ${planText(A.activePlan())}
 ${activeText()}
@@ -245,7 +245,7 @@ const TOOLS = [
   {name:'proponi_piano', description:'Mostra alla persona una proposta di piano completo, che potrà applicare o scartare. Usalo sia per piani nuovi sia per modifiche al piano attivo (in quel caso passa il piano intero aggiornato con sostituisci_attivo=true).',
    inputSchema:{type:'object', required:['nome', 'giorni'], properties:{
      nome:{type:'string'}, sostituisci_attivo:{type:'boolean'}, motivazione:{type:'string', description:'1–3 frasi sul perché'},
-     giorni:{type:'array', items:{type:'object', required:['nome', 'esercizi'], properties:{nome:{type:'string'}, esercizi:{type:'array', items:{type:'object', required:['id', 'serie', 'rep_min', 'rep_max', 'rir'], properties:{id:{type:'string'}, serie:{type:'number'}, rep_min:{type:'number'}, rep_max:{type:'number'}, rir:{type:'number'}, recupero_s:{type:'number'}, nota:{type:'string'}}}}}}},
+     giorni:{type:'array', items:{type:'object', required:['nome', 'esercizi'], properties:{nome:{type:'string'}, esercizi:{type:'array', items:{type:'object', required:['id', 'serie', 'rep_min', 'rep_max', 'rir'], properties:{id:{type:'string'}, serie:{type:'number'}, rep_min:{type:'number'}, rep_max:{type:'number'}, rir:{type:'number'}, recupero_s:{type:'number'}, nota:{type:'string'}, superserie_con_successivo:{type:'boolean', description:'true se va eseguito in superserie con l’esercizio successivo (es. antagonisti)'}}}}}}},
      nuovi_esercizi:{type:'array', items:{type:'object', required:['id', 'nome', 'muscolo', 'attrezzo', 'tipo'], properties:{id:{type:'string', description:'id nuovo, es. nuovo_1'}, nome:{type:'string'}, muscolo:{type:'string'}, attrezzo:{type:'string', enum:['bil', 'man', 'mac', 'cav', 'cor']}, tipo:{type:'string', enum:['c', 'i']}, esecuzione:{type:'array', items:{type:'string'}}}}}}},
    execute(d){
      const nuovi = {}; (d.nuovi_esercizi || []).forEach(n => nuovi[n.id] = n);
@@ -254,7 +254,7 @@ const TOOLS = [
      d.giorni?.forEach((g, gi) => { if (!g.esercizi?.length) err.push(`giorno ${gi + 1} vuoto`); g.esercizi?.forEach(x => { if (!A.EXM[x.id] && !nuovi[x.id]) err.push(`id sconosciuto: ${x.id}`); if (!(x.serie >= 1 && x.serie <= 10)) err.push(`serie non valide per ${x.id}`); if (!(x.rep_min >= 1 && x.rep_max >= x.rep_min && x.rep_max <= 50)) err.push(`ripetizioni non valide per ${x.id}`); }); });
      if (err.length) throw new Error('Proposta non valida: ' + err.join('; ') + '. Correggi e riprova (usa leggi_libreria_esercizi per gli id).');
      const data = {nome:String(d.nome).slice(0, 60), sostituisci_attivo:!!d.sostituisci_attivo && !!A.activePlan(), motivazione:d.motivazione || '', nuovi_esercizi:d.nuovi_esercizi || [],
-       giorni:d.giorni.map(g => ({nome:String(g.nome).slice(0, 40), esercizi:g.esercizi.map(x => ({id:x.id, nomeVis:A.EXM[x.id]?.n || nuovi[x.id].nome, serie:Math.round(x.serie), rep_min:Math.round(x.rep_min), rep_max:Math.round(x.rep_max), rir:Math.max(0, Math.min(5, Math.round(x.rir))), recupero_s:Math.max(30, Math.min(420, Math.round(x.recupero_s || (A.EXM[x.id]?.t === 'i' ? 90 : 150)))), nota:x.nota || ''}))}))};
+       giorni:d.giorni.map(g => ({nome:String(g.nome).slice(0, 40), esercizi:g.esercizi.map(x => ({id:x.id, nomeVis:A.EXM[x.id]?.n || nuovi[x.id].nome, serie:Math.round(x.serie), rep_min:Math.round(x.rep_min), rep_max:Math.round(x.rep_max), rir:Math.max(0, Math.min(5, Math.round(x.rir))), recupero_s:Math.max(x.superserie_con_successivo ? 0 : 30, Math.min(420, Math.round(x.recupero_s ?? (x.superserie_con_successivo ? 20 : A.EXM[x.id]?.t === 'i' ? 90 : 150)))), nota:x.nota || '', ss:!!x.superserie_con_successivo}))}))};
      A.S.chat.push({role:'assistant', kind:'plan', data, status:'pending', t:Date.now()}); A.save(); drawMsgs();
      return 'Proposta mostrata. La persona deciderà se applicarla con il pulsante Applica. Riassumi in poche parole la logica del piano.';
    }},
@@ -286,7 +286,7 @@ function applyPlan(d){
   const S = A.S, map = {};
   (d.nuovi_esercizi || []).forEach(n => { const id = 'c_' + A.uid(); map[n.id] = id; S.custom.push({id, n:n.nome, v:n.nome, eq:['bil','man','mac','cav','cor'].includes(n.attrezzo) ? n.attrezzo : 'man', t:n.tipo === 'c' ? 'c' : 'i', m:[MUSCLES.includes(n.muscolo) ? n.muscolo : 'addome'], s:[], x:n.esecuzione || [], e:[], custom:true}); });
   A.buildEx();
-  const days = d.giorni.map(g => ({id:A.uid(), name:g.nome, items:g.esercizi.map(x => ({ex:map[x.id] || x.id, sets:x.serie, lo:x.rep_min, hi:x.rep_max, rir:x.rir, rest:x.recupero_s, note:x.nota || ''})).filter(it => A.EXM[it.ex])}));
+  const days = d.giorni.map(g => ({id:A.uid(), name:g.nome, items:g.esercizi.map(x => ({ex:map[x.id] || x.id, sets:x.serie, lo:x.rep_min, hi:x.rep_max, rir:x.rir, rest:x.recupero_s, note:x.nota || '', ss:!!x.ss})).filter(it => A.EXM[it.ex])}));
   const cur = A.activePlan();
   if (d.sostituisci_attivo && cur) { cur.name = d.nome; cur.days = days; cur.created = A.dstr(); }
   else { const p = {id:A.uid(), name:d.nome, created:A.dstr(), days}; S.plans.push(p); S.activePlan = p.id; }
