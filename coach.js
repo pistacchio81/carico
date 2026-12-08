@@ -1,7 +1,7 @@
 // Coach Claude e salvataggio sul tuo account. Si attiva solo quando Carico gira dentro Claude.
 window.COACH_INIT = function(A){
 const H = A.H;
-let status = '', stT0 = 0, stTimer = null;
+let status = '', stT0 = 0, stTimer = null, wakeL = null, eDet = '';
 let DB = null, BASE = null, SAMPLE = null, DICT = null, DL = null, ready = false, busy = false, ctrl = null, curAm = null;
 const $ = s => document.querySelector(s);
 const esc = A.esc;
@@ -113,7 +113,7 @@ function msgsHTML(){
     if (m.role === 'user') return `<div class="bub me">${esc(m.text).replace(/\n/g, '<br>')}</div>`;
     const typing = !m.text && busy && m === curAm;
     if (!m.text && !typing && !m.err) return '';
-    return `<div class="bub ai${m === curAm ? ' cur' : ''}">${typing ? `<span class="dots"><i></i><i></i><i></i></span>${status ? `<span class="sub" style="margin-left:8px">${esc(status)}</span>` : ''}` : md(m.text)}${m.err ? `<div class="note" style="color:var(--acc)">${esc(m.err)}</div>` : ''}</div>`;
+    return `<div class="bub ai${m === curAm ? ' cur' : ''}">${typing ? `<span class="dots"><i></i><i></i><i></i></span>${status ? `<span class="sub" style="margin-left:8px">${esc(status)}</span>` : ''}` : md(m.text)}${m.err ? `<div class="note" style="color:var(--acc)">${esc(m.err)}</div>${m.det ? `<details style="font-size:12px;color:var(--mute)"><summary>Dettagli tecnici</summary>${esc(m.det)}</details>` : ''}` : ''}</div>`;
   }).join('');
 }
 function chatHTML(sheet){
@@ -152,8 +152,9 @@ function bindProps(){
 }
 H.viewCoach = () => {
   const v = $('#view');
-  v.innerHTML = `<div class="row" style="margin-bottom:6px"><h1 class="ttl" style="flex:1;margin:4px 0">Coach</h1><button class="btn sm ghost" id="cnew">Nuova chat</button><button class="btn sm ghost" id="cmem">Cosa sa di te</button></div>` + (SAMPLE ? chatHTML(false) : noEngineHTML()) + (H.engine === 'gemini' && SAMPLE ? `<p class="sub" style="text-align:center;margin:6px 0 0">Motore: Gemini gratuito · <button class="btn sm ghost" id="ceng" style="min-height:32px">cambia</button></p>` : '');
+  v.innerHTML = `<div class="row" style="margin-bottom:6px"><h1 class="ttl" style="flex:1;margin:4px 0">Coach</h1><button class="btn sm ghost" id="cnew">Nuova chat</button><button class="btn sm ghost" id="cmem">Cosa sa di te</button></div>` + (SAMPLE ? chatHTML(false) : noEngineHTML()) + (H.engine === 'gemini' && SAMPLE ? `<p class="sub" style="text-align:center;margin:6px 0 0">Motore: Gemini gratuito (${esc(gGet(GM))}) · <button class="btn sm ghost" id="ceng" style="min-height:32px">cambia</button></p>` : '');
   if (SAMPLE) bindChat(v);
+  if (H.engine === 'gemini') v.querySelector('.chat')?.classList.add('gem');
   v.querySelector('#ceng')?.addEventListener('click', geminiSetup); v.querySelector('#csetup')?.addEventListener('click', geminiSetup);
   v.querySelector('#cnew').onclick = () => { if (busy) return; if (!(A.S.chat || []).length) return; A.confirmBox('Iniziare una nuova conversazione? Quella attuale verrà cancellata (piano e note restano).', 'Nuova chat', () => { A.S.chat = []; A.save(); A.render(); }); };
   v.querySelector('#cmem').onclick = memSheet;
@@ -333,19 +334,23 @@ async function send(text){
     status = big ? 'Preparo il piano: di solito 20–60 secondi…' : 'Ci penso…';
     clearTimeout(stTimer); stTimer = setTimeout(() => { if (busy) setStatus('Ancora un attimo, sto completando…'); }, 45000);
     const killer = setTimeout(() => ctrl && ctrl.abort(), 180000);
+    try { wakeL = await navigator.wakeLock?.request('screen'); } catch(e) {}
     const res = await SAMPLE(buildInput(), {cache:false, modelTier:'default', tools:TOOLS_RUN, signal:ctrl.signal,
       onText:({text:t}) => { am.text = t; const el = chatRoot?.querySelector('.bub.ai.cur'); if (el) { el.innerHTML = md(t); const m = chatRoot.querySelector('#msgs'); m.scrollTop = m.scrollHeight; } else drawMsgs(); }});
     clearTimeout(killer);
     am.text = res.text || am.text;
     if (res.truncated) am.err = 'Risposta troncata.';
   } catch(e) {
+    eDet = (e?.code ? e.code + ': ' : '') + (e?.message || '');
     am.text = e?.text || am.text;
     if (e?.name === 'AbortError' || e?.code === 'aborted') am.err = am.text ? '' : 'Interrotto: se ci metteva troppo, riprova con una richiesta più semplice.';
-    else am.err = e?.code === 'bad_key' ? 'La chiave Gemini non funziona: controllala in Coach → cambia.' : e?.code === 'network' ? 'Nessuna connessione: riprova quando sei online.' : e?.code === 'rate_limited' ? (H.engine === 'gemini' ? 'Limite del piano gratuito raggiunto: riprova tra un po’ (i limiti giornalieri si azzerano ogni giorno).' : 'Troppe richieste ravvicinate: riprova tra un minuto.') : e?.code === 'not_granted' ? 'Serve il permesso per usare Claude in questa app.' : 'Non sono riuscito a rispondere. Riprova.';
+    else am.err = e?.code === 'bad_key' ? 'La chiave Gemini non funziona: controllala in Coach → cambia.' : e?.code === 'network' ? 'La connessione con Google si è interrotta durante la risposta. Succede spesso se lo schermo si spegne o se cambi app mentre il coach lavora: riprova tenendo l’app aperta.' : e?.code === 'timeout' ? 'Il coach ci ha messo più di 2 minuti. Riprova; se succede ancora, in Coach → cambia scegli un modello «Flash».' : e?.code === 'busy' ? 'I server di Google sono sovraccarichi in questo momento: riprova tra qualche minuto.' : e?.code === 'rate_limited' ? (H.engine === 'gemini' ? 'Limite del piano gratuito raggiunto: riprova tra un po’ (i limiti giornalieri si azzerano ogni giorno).' : 'Troppe richieste ravvicinate: riprova tra un minuto.') : e?.code === 'not_granted' ? 'Serve il permesso per usare Claude in questa app.' : 'Non sono riuscito a rispondere. Riprova.';
   }
   // sposta la risposta testuale dopo le proposte create durante la risposta, se è vuota la toglie
   const idx = C.indexOf(am);
   if (!am.text && !am.err) C.splice(idx, 1);
+  try { wakeL && wakeL.release(); } catch(e) {} wakeL = null;
+  if (am.err && eDet) am.det = eDet; eDet = '';
   busy = false; ctrl = null; curAm = null; status = ''; clearTimeout(stTimer); A.save(); drawMsgs();
 }
 
@@ -371,15 +376,25 @@ function geminiSample(key, model){
     const tools = opts.tools?.length ? [{functionDeclarations:opts.tools.map(t => { const d = {name:t.name, description:t.description}; const ps = cleanSchema(t.inputSchema); if (ps) d.parameters = ps; return d; })}] : undefined;
     let full = '';
     for (let step = 0; step < 8; step++) {
+      const once = async () => {
+        const ac = new AbortController(), to = setTimeout(() => ac.abort(), 120000), stop = () => ac.abort();
+        opts.signal?.addEventListener('abort', stop);
+        try {
+          return await fetch(`${GURL}models/${encodeURIComponent(model)}:generateContent`, {method:'POST', headers:{'content-type':'application/json', 'x-goog-api-key':key}, signal:ac.signal,
+            body:JSON.stringify({systemInstruction:{parts:[{text:sys}]}, contents, tools, generationConfig:{temperature:.6, maxOutputTokens:8192, ...(gThink ? {thinkingConfig:gThink} : {})}})});
+        } catch(e) {
+          if (opts.signal?.aborted) { const er = new Error('interrotto'); er.name = 'AbortError'; throw er; }
+          const er = new Error(ac.signal.aborted ? 'nessuna risposta entro 2 minuti' : (e.message || 'rete')); er.code = ac.signal.aborted ? 'timeout' : 'network'; er.text = full; throw er;
+        } finally { clearTimeout(to); opts.signal?.removeEventListener('abort', stop); }
+      };
       let r;
-      try { r = await fetch(`${GURL}models/${encodeURIComponent(model)}:generateContent`, {method:'POST', headers:{'content-type':'application/json', 'x-goog-api-key':key}, signal:opts.signal,
-        body:JSON.stringify({systemInstruction:{parts:[{text:sys}]}, contents, tools, generationConfig:{temperature:.6, maxOutputTokens:8192, ...(gThink ? {thinkingConfig:gThink} : {})}})}); }
-      catch(e) { if (e.name === 'AbortError') throw e; const er = new Error('rete'); er.code = 'network'; er.text = full; throw er; }
+      try { r = await once(); }
+      catch(e) { if (e.code === 'network' && !document.hidden) { await new Promise(res => setTimeout(res, 1500)); r = await once(); } else throw e; }
       if (!r.ok && r.status === 400 && gThink) { const jt = await r.clone().json().catch(() => ({})); if (/thinking/i.test(jt.error?.message || '')) { gThink = gThink.thinkingLevel ? {thinkingBudget:1024} : null; step--; continue; } }
       if (!r.ok) {
         const j = await r.json().catch(() => ({}));
         const er = new Error(j.error?.message || 'HTTP ' + r.status);
-        er.code = r.status === 429 ? 'rate_limited' : (r.status === 400 && /api key/i.test(er.message)) || r.status === 401 || r.status === 403 ? 'bad_key' : 'error';
+        er.code = r.status === 500 || r.status === 503 ? 'busy' : r.status === 429 ? 'rate_limited' : (r.status === 400 && /api key/i.test(er.message)) || r.status === 401 || r.status === 403 ? 'bad_key' : 'error';
         er.text = full; throw er;
       }
       const j = await r.json(); const cand = j.candidates?.[0]; const parts = cand?.content?.parts || [];
