@@ -1,6 +1,7 @@
 {
 // ============ STATO ============
 const KEY = 'carico.v1';
+const VERSION = '1.8 · 8 dicembre';
 const DEF = {v:1, profile:null,
   settings:{inc:{bil:2.5,man:2,mac:5,cav:2.5,cor:2.5}, rest:{c:150,i:90}, deload:false, sound:true, vibe:true, theme:'auto'},
   plans:[], activePlan:null, nextDay:0, workouts:[], active:null, measures:[], custom:[], coachNotes:[], chat:[]};
@@ -667,7 +668,9 @@ $('#btnSettings').onclick = () => {
   <h3 style="font-size:22px;margin:6px 0 4px">Dati</h3><p class="sub" style="margin:0 0 8px" id="syncSt">${esc(H.syncText || 'I dati restano solo su questo dispositivo. Esporta un backup ogni tanto.')}</p>
   <div class="row" style="margin-bottom:10px"><button class="btn sm" id="bexp">Esporta backup</button><button class="btn sm" id="bimp">Importa backup</button><button class="btn sm" id="bcsv">Esporta CSV</button><input type="file" id="bfile" accept=".json,application/json" hidden></div>
   <button class="btn sm dng" id="breset">Cancella tutti i dati</button>
-  <button class="btn pri blk" id="sok" style="margin-top:16px">Salva</button>`, sh => {
+  <button class="btn pri blk" id="sok" style="margin-top:16px">Salva</button>
+  <div class="row" style="margin-top:14px"><span class="sub" style="flex:1">Versione dell’app: <b>${VERSION}</b></span>${!window.claude ? '<button class="btn sm" id="supd">Aggiorna ora</button>' : ''}</div>`, sh => {
+    sh.querySelector('#supd')?.addEventListener('click', async () => { try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); const rs = await navigator.serviceWorker?.getRegistrations(); await Promise.all((rs || []).map(r => r.update())); } catch(e) {} location.reload(); });
     let lv = p?.level || 'intermedio', th = st.theme;
     sh.querySelector('#slv').onclick = e => { const b = e.target.closest('button'); if (!b) return; lv = b.dataset.v; sh.querySelectorAll('#slv button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
     sh.querySelector('#sth').onclick = e => { const b = e.target.closest('button'); if (!b) return; th = b.dataset.v; sh.querySelectorAll('#sth button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
