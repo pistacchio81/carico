@@ -185,11 +185,13 @@ const STYLE = '--dm-ink:var(--ink);--dm-eq:color-mix(in srgb,var(--mute) 55%,tra
 
 // gestore unico delle animazioni visibili
 const live = new Set(); let raf = 0, t0 = 0;
+const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const e of es) { const d = e.target.__demo; if (d) d.vis = e.isIntersecting; } if (!raf && live.size) raf = requestAnimationFrame(loop); }) : null;
 const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 function loop(ts){
   raf = 0; if (!t0) t0 = ts;
   for (const d of live) {
-    if (!d.el.isConnected) { live.delete(d); continue; }
+    if (!d.el.isConnected) { live.delete(d); io && io.unobserve(d.el); continue; }
+    if (!d.vis) continue;
     const per = 2600, ph = ((ts - t0) % per) / per, p = ph < .5 ? ph * 2 : 2 - ph * 2;
     const e = (1 - Math.cos(Math.PI * Math.min(1, p * 1.12))) / 2;
     d.svg.innerHTML = frame(d.id, e);
@@ -203,7 +205,8 @@ window.DEMO = {
     if (!MAP[id]) return false;
     el.innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="Animazione dell'esercizio" style="${STYLE};width:100%;height:100%;display:block">${frame(id, reduce ? 1 : 0)}</svg>`;
     if (reduce) return true;
-    const d = {el, id, svg:el.firstChild}; live.add(d);
+    const d = {el, id, svg:el.firstChild, vis:!io}; live.add(d);
+    if (io) { el.__demo = d; io.observe(el); }
     if (!raf) raf = requestAnimationFrame(loop);
     return true;
   },

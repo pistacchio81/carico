@@ -202,7 +202,12 @@ function route(){
   document.querySelectorAll('nav.tabs a').forEach(a => a.setAttribute('aria-current', a.dataset.t === cur ? 'page' : 'false'));
   render();
 }
-function render(){ VIEWS[cur](); }
+function mountDemos(root){
+  if (!window.DEMO) return;
+  root.querySelectorAll('[data-demo]').forEach(el => { if (el.dataset.dm) return; el.dataset.dm = 1; DEMO.mount(el, el.dataset.demo); });
+  root.querySelectorAll('[data-xi]').forEach(el => { const go = e => { e.stopPropagation(); exInfo(el.dataset.xi); }; el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter') go(e); }; });
+}
+function render(){ VIEWS[cur](); mountDemos($('#view')); }
 window.addEventListener('hashchange', () => { route(); window.scrollTo(0,0); });
 
 // ============ OGGI ============
@@ -229,7 +234,7 @@ function vOggi(){
     const day = pl.days[di];
     h += `<div class="chips" role="group" aria-label="Scegli il giorno">${pl.days.map((d,i) => `<button class="chip" data-day="${i}" aria-pressed="${i===di}">${esc(d.name)}</button>`).join('')}</div>
     <div class="card hero" style="margin-top:10px"><div class="sub">${di === S.nextDay % pl.days.length ? 'Prossimo allenamento' : 'Allenamento scelto'} · ${esc(pl.name)}</div><h2 style="font-size:40px;margin:4px 0 8px">${esc(day.name)}</h2>
-    <ul class="list">${day.items.map(it => { const r = recommend(it.ex, 0, it, []); return `<li class="li"><div class="tx"><b>${esc(exName(it.ex))}</b><small>${it.sets} serie · ${it.lo}–${it.hi} reps · RIR ${it.rir}</small></div><span class="tgt">${r ? (r.w ? fnum(r.w,2)+' kg' : 'corpo') + ' × ' + r.r : 'nuovo'}</span></li>`; }).join('') || '<li class="li sub">Nessun esercizio in questo giorno.</li>'}</ul>
+    <ul class="list">${day.items.map(it => { const r = recommend(it.ex, 0, it, []); return `<li class="li">${window.DEMO?.has(it.ex) ? `<span class="thumb" data-demo="${it.ex}" data-xi="${it.ex}" role="button" tabindex="0" aria-label="Guarda come si fa"></span>` : ''}<div class="tx"><b>${esc(exName(it.ex))}</b><small>${it.sets} serie · ${it.lo}–${it.hi} reps · RIR ${it.rir}</small></div><span class="tgt">${r ? (r.w ? fnum(r.w,2)+' kg' : 'corpo') + ' × ' + r.r : 'nuovo'}</span></li>`; }).join('') || '<li class="li sub">Nessun esercizio in questo giorno.</li>'}</ul>
     <button class="btn pri blk" id="start" style="margin-top:12px" ${S.active ? 'disabled' : ''}>Inizia ${esc(day.name)}</button></div>
     <button class="btn blk ghost" id="free">Allenamento libero</button>`;
   } else {
@@ -289,7 +294,7 @@ function vPiano(){
     h += `<div class="row" style="margin-bottom:12px"><div style="flex:1"><h2 class="h2" style="margin:0">${esc(pl.name)}</h2><div class="sub">${pl.days.length} giorni · creato il ${fdate(pl.created,{day:'numeric',month:'long',year:'numeric'})}</div></div><button class="ib" id="plMenu" aria-label="Opzioni piano">${IDOTS}</button></div>`;
     pl.days.forEach((d, di) => {
       h += `<div class="card"><div class="row"><h3 style="flex:1;font-size:24px">${esc(d.name)}</h3><button class="ib" data-dmenu="${di}" aria-label="Opzioni giorno">${IDOTS}</button></div>
-      <ul class="list">${d.items.map((it, ii) => `<li class="li" data-item="${di}:${ii}" role="button" tabindex="0" style="cursor:pointer"><div class="tx"><b>${esc(exName(it.ex))}</b><small>${esc(it.note || EXM[it.ex]?.m.join(', ') || '')}</small></div><span class="num" style="font-size:20px">${it.sets} × ${it.lo}–${it.hi}</span><span class="tag">RIR ${it.rir}</span></li>`).join('') || '<li class="li sub">Vuoto</li>'}</ul>
+      <ul class="list">${d.items.map((it, ii) => `<li class="li" data-item="${di}:${ii}" role="button" tabindex="0" style="cursor:pointer">${window.DEMO?.has(it.ex) ? `<span class="thumb" data-demo="${it.ex}" data-xi="${it.ex}" role="button" tabindex="0" aria-label="Guarda come si fa"></span>` : ''}<div class="tx"><b>${esc(exName(it.ex))}</b><small>${esc(it.note || EXM[it.ex]?.m.join(', ') || '')}</small></div><span class="num" style="font-size:20px">${it.sets} × ${it.lo}–${it.hi}</span><span class="tag">RIR ${it.rir}</span></li>`).join('') || '<li class="li sub">Vuoto</li>'}</ul>
       <button class="btn sm ghost" data-add="${di}" style="margin-top:6px">+ Aggiungi esercizio</button></div>`;
     });
     h += `<button class="btn blk" id="addDay">+ Aggiungi giorno</button>`;
