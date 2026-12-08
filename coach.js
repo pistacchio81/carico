@@ -1,6 +1,7 @@
 // Coach Claude e salvataggio sul tuo account. Si attiva solo quando Carico gira dentro Claude.
 window.COACH_INIT = function(A){
 const H = A.H;
+let status = '', stT0 = 0, stTimer = null;
 let DB = null, BASE = null, SAMPLE = null, DICT = null, DL = null, ready = false, busy = false, ctrl = null, curAm = null;
 const $ = s => document.querySelector(s);
 const esc = A.esc;
@@ -112,7 +113,7 @@ function msgsHTML(){
     if (m.role === 'user') return `<div class="bub me">${esc(m.text).replace(/\n/g, '<br>')}</div>`;
     const typing = !m.text && busy && m === curAm;
     if (!m.text && !typing && !m.err) return '';
-    return `<div class="bub ai${m === curAm ? ' cur' : ''}">${typing ? '<span class="dots"><i></i><i></i><i></i></span>' : md(m.text)}${m.err ? `<div class="note" style="color:var(--acc)">${esc(m.err)}</div>` : ''}</div>`;
+    return `<div class="bub ai${m === curAm ? ' cur' : ''}">${typing ? `<span class="dots"><i></i><i></i><i></i></span>${status ? `<span class="sub" style="margin-left:8px">${esc(status)}</span>` : ''}` : md(m.text)}${m.err ? `<div class="note" style="color:var(--acc)">${esc(m.err)}</div>` : ''}</div>`;
   }).join('');
 }
 function chatHTML(sheet){
@@ -215,7 +216,9 @@ PROFILO: obiettivo ${p.goal || '?'}, esperienza ${p.level || '?'}, ${p.days || '
 NOTE SALVATE: ${(S.coachNotes || []).map(n => n.t).join(' | ') || 'nessuna'}
 ${planText(A.activePlan())}
 ${activeText()}
-ULTIMI ALLENAMENTI: ${recent}`;
+ULTIMI ALLENAMENTI: ${recent}
+LIBRERIA ESERCIZI (id: nome · muscoli · attrezzo): ${A.allEx().map(e => `${e.id}: ${e.n} · ${e.m.join('/')} · ${EQN[e.eq]}`).join('; ')}
+Hai già la libreria qui sopra: usa direttamente questi id senza chiamare leggi_libreria_esercizi, salvo che ti serva filtrare.`;
 }
 function e1max(sets){ return Math.max(0, ...sets.filter(s => s.w > 0).map(s => A.e1(s.w, s.r))); }
 const TOOLS = [
@@ -275,6 +278,9 @@ const TOOLS = [
    execute({nota}){ const t = String(nota).trim().slice(0, 200); if (!t) return 'vuota'; A.S.coachNotes = A.S.coachNotes || []; if (!A.S.coachNotes.some(n => n.t === t)) { A.S.coachNotes.push({t, d:A.dstr()}); if (A.S.coachNotes.length > 25) A.S.coachNotes.shift(); A.save(); } return 'Nota salvata.'; }}
 ];
 
+const STLAB = {leggi_libreria_esercizi:'Scelgo gli esercizi…', leggi_storico:'Leggo il tuo storico…', leggi_progressi:'Analizzo i progressi…', proponi_piano:'Preparo la scheda del piano…', proponi_modifica_seduta:'Preparo la modifica…', salva_nota_coach:'Prendo nota…'};
+function setStatus(t){ status = t; const el = chatRoot?.querySelector('.bub.ai.cur .sub'); if (el) el.textContent = t; else drawMsgs(); }
+const TOOLS_RUN = TOOLS.map(t => ({...t, execute:async a => { setStatus(STLAB[t.name] || 'Ci penso…'); return t.execute(a); }}));
 function applyPlan(d){
   const S = A.S, map = {};
   (d.nuovi_esercizi || []).forEach(n => { const id = 'c_' + A.uid(); map[n.id] = id; S.custom.push({id, n:n.nome, v:n.nome, eq:['bil','man','mac','cav','cor'].includes(n.attrezzo) ? n.attrezzo : 'man', t:n.tipo === 'c' ? 'c' : 'i', m:[MUSCLES.includes(n.muscolo) ? n.muscolo : 'addome'], s:[], x:n.esecuzione || [], e:[], custom:true}); });
@@ -323,20 +329,24 @@ async function send(text){
   const am = {role:'assistant', text:'', t:Date.now()}; C.push(am); curAm = am;
   busy = true; ctrl = new AbortController(); drawMsgs();
   try {
-    const big = /piano|programma|scheda/i.test(text) && C.filter(m => !m.kind).length <= 4;
-    const res = await SAMPLE(buildInput(), {cache:false, modelTier:big ? 'complex' : 'default', tools:TOOLS, signal:ctrl.signal,
+    const big = /piano|programma|scheda/i.test(text);
+    status = big ? 'Preparo il piano: di solito 20–60 secondi…' : 'Ci penso…';
+    clearTimeout(stTimer); stTimer = setTimeout(() => { if (busy) setStatus('Ancora un attimo, sto completando…'); }, 45000);
+    const killer = setTimeout(() => ctrl && ctrl.abort(), 180000);
+    const res = await SAMPLE(buildInput(), {cache:false, modelTier:'default', tools:TOOLS_RUN, signal:ctrl.signal,
       onText:({text:t}) => { am.text = t; const el = chatRoot?.querySelector('.bub.ai.cur'); if (el) { el.innerHTML = md(t); const m = chatRoot.querySelector('#msgs'); m.scrollTop = m.scrollHeight; } else drawMsgs(); }});
+    clearTimeout(killer);
     am.text = res.text || am.text;
     if (res.truncated) am.err = 'Risposta troncata.';
   } catch(e) {
     am.text = e?.text || am.text;
-    if (e?.name === 'AbortError' || e?.code === 'aborted') am.err = am.text ? '' : 'Interrotto.';
+    if (e?.name === 'AbortError' || e?.code === 'aborted') am.err = am.text ? '' : 'Interrotto: se ci metteva troppo, riprova con una richiesta più semplice.';
     else am.err = e?.code === 'bad_key' ? 'La chiave Gemini non funziona: controllala in Coach → cambia.' : e?.code === 'network' ? 'Nessuna connessione: riprova quando sei online.' : e?.code === 'rate_limited' ? (H.engine === 'gemini' ? 'Limite del piano gratuito raggiunto: riprova tra un po’ (i limiti giornalieri si azzerano ogni giorno).' : 'Troppe richieste ravvicinate: riprova tra un minuto.') : e?.code === 'not_granted' ? 'Serve il permesso per usare Claude in questa app.' : 'Non sono riuscito a rispondere. Riprova.';
   }
   // sposta la risposta testuale dopo le proposte create durante la risposta, se è vuota la toglie
   const idx = C.indexOf(am);
   if (!am.text && !am.err) C.splice(idx, 1);
-  busy = false; ctrl = null; curAm = null; A.save(); drawMsgs();
+  busy = false; ctrl = null; curAm = null; status = ''; clearTimeout(stTimer); A.save(); drawMsgs();
 }
 
 
@@ -353,6 +363,7 @@ function cleanSchema(sc){
   if (sc.items) o.items = cleanSchema(sc.items);
   return o;
 }
+let gThink = {thinkingLevel:'low'};
 function geminiSample(key, model){
   return async (input, opts = {}) => {
     const sys = input[0].content.replace(/\n\nConferma di aver capito\.$/, '');
@@ -362,8 +373,9 @@ function geminiSample(key, model){
     for (let step = 0; step < 8; step++) {
       let r;
       try { r = await fetch(`${GURL}models/${encodeURIComponent(model)}:generateContent`, {method:'POST', headers:{'content-type':'application/json', 'x-goog-api-key':key}, signal:opts.signal,
-        body:JSON.stringify({systemInstruction:{parts:[{text:sys}]}, contents, tools, generationConfig:{temperature:.6, maxOutputTokens:8192}})}); }
+        body:JSON.stringify({systemInstruction:{parts:[{text:sys}]}, contents, tools, generationConfig:{temperature:.6, maxOutputTokens:8192, ...(gThink ? {thinkingConfig:gThink} : {})}})}); }
       catch(e) { if (e.name === 'AbortError') throw e; const er = new Error('rete'); er.code = 'network'; er.text = full; throw er; }
+      if (!r.ok && r.status === 400 && gThink) { const jt = await r.clone().json().catch(() => ({})); if (/thinking/i.test(jt.error?.message || '')) { gThink = gThink.thinkingLevel ? {thinkingBudget:1024} : null; step--; continue; } }
       if (!r.ok) {
         const j = await r.json().catch(() => ({}));
         const er = new Error(j.error?.message || 'HTTP ' + r.status);
