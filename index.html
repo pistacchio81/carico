@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Carico</title>
+<meta name="claude:search" content="Carico è una web app installabile per l'allenamento in palestra: registra serie, peso, ripetizioni e RIR, con timer di recupero e consigli di progressione per ogni serie. Genera piani di allenamento personalizzati, mostra grafici dei progressi, record e misure corporee, con una libreria di esercizi spiegati in italiano. Simile a un gym tracker o diario di allenamento.">
+<meta name="theme-color" content="#16181b">
+<meta name="description" content="Diario di allenamento con piani, progressione e grafici.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: asciutto, da sala pesi; numeri grandi, poche parole.
+   IDEA: il cartellino di allenamento appeso al rack, con i colori dei dischi olimpici.
+   PICTURE: la serie in corso, con l'obiettivo di peso e ripetizioni stampato grande.
+   COLOUR and TYPE: gesso chiaro o ghisa scura, rosso disco come accento, blu disco di supporto; Barlow Condensed per numeri e titoli.
+   LAYOUT: colonna unica da telefono, barra in basso, cartellini a tutta larghezza. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f2f1ec,#0f1113);--card:light-dark(#ffffff,#1a1d21);--card2:light-dark(#e9e7e0,#23272c);
+--ink:light-dark(#16181b,#eceae5);--mute:light-dark(#5f646b,#a0a5ad);--line:light-dark(#dcd9d0,#2c3036);
+--acc:light-dark(#d0263a,#ff5367);--acc-ink:#fff;--blue:light-dark(#1d4e9e,#78a3ff);--ok:light-dark(#1f7a4a,#4fd18b);
+--disp:'Barlow Condensed',system-ui,sans-serif;--r:14px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{font-family:var(--disp);font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-family:var(--disp);font-size:26px;font-weight:700;letter-spacing:.3px}
+.brand i{width:22px;height:22px;border-radius:50%;background:var(--acc);box-shadow:inset 0 0 0 6px color-mix(in srgb,var(--acc) 70%,#000),inset 0 0 0 8px var(--acc)}
+.top .sp{flex:1}
+.ib{width:44px;height:44px;border:0;background:transparent;border-radius:12px;display:grid;place-items:center}
+.ib:active{background:var(--card2)}
+.ib svg{width:24px;height:24px}
+</style>
+<header class="top"><div class="brand"><i></i>Carico</div><span class="sp"></span>
+<button class="ib" id="btnSettings" aria-label="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<style>
+main{max-width:720px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.ttl{font-size:34px;margin:4px 0 14px}
+.h2{font-size:24px;margin:0 0 10px}
+.sub{color:var(--mute);font-size:14px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row .sp{flex:1}
+.btn{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card2);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:transparent}
+.btn.blk{width:100%}
+.btn.sm{min-height:40px;padding:0 12px;font-size:14px}
+.btn.ghost{background:transparent}
+.btn.dng{color:var(--acc)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chip{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.tile b{display:block;font-family:var(--disp);font-size:30px;line-height:1}
+.tile span{font-size:13px;color:var(--mute)}
+.list{list-style:none;margin:0;padding:0}
+.li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.li:first-child{border-top:0}
+.li .tx{flex:1}
+.li .tx b{display:block;font-weight:600}
+.li .tx small{color:var(--mute);font-size:13px}
+.num{font-family:var(--disp);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--card2);color:var(--mute);margin:2px 4px 2px 0}
+.empty{text-align:center;padding:28px 12px;color:var(--mute)}
+.hero{background:var(--ink);color:var(--bg);border:0}
+.hero .sub{color:color-mix(in srgb,var(--bg) 70%,transparent)}
+.hero .li{border-color:color-mix(in srgb,var(--bg) 18%,transparent)}
+.hero .li small{color:color-mix(in srgb,var(--bg) 65%,transparent)}
+.hero .tag{background:color-mix(in srgb,var(--bg) 14%,transparent);color:inherit}
+.tgt{font-family:var(--disp);font-size:22px;font-weight:700;white-space:nowrap;color:var(--acc)}
+.hero .tgt{color:light-dark(#ff6b7b,#d0263a)}
+label.f{display:block;margin-bottom:14px}
+label.f>span{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.inp,select.inp,textarea.inp{width:100%;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:16px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{flex:1 1 auto;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;padding:0 12px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+a{color:var(--blue)}
+</style>
+<main id="view" aria-live="polite"></main>
+
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px;justify-content:center;text-decoration:none;color:var(--mute);font-size:12px;font-weight:600;border-radius:10px}
+nav.tabs a svg{width:24px;height:24px}
+nav.tabs a[aria-current=page]{color:var(--acc)}
+</style>
+<nav class="tabs" aria-label="Sezioni">
+<a href="#oggi" data-t="oggi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h20M5 8v8M8 6v12M16 6v12M19 8v8"/></svg>Oggi</a>
+<a href="#piano" data-t="piano"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Piano</a>
+<a href="#storico" data-t="storico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Storico</a>
+<a href="#progressi" data-t="progressi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Progressi</a>
+<a href="#esercizi" data-t="esercizi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6"/></svg>Esercizi</a>
+</nav>
+
+<style>
+#wk{position:fixed;inset:0;z-index:10;background:var(--bg);overflow-y:auto;display:none}
+#wk.on{display:block}
+.wkh{position:sticky;top:0;z-index:3;background:var(--bg);display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;border-bottom:1px solid var(--line)}
+.wkh .tx{flex:1}.wkh b{font-family:var(--disp);font-size:22px;display:block;line-height:1.1}
+.wkb{max-width:720px;margin:0 auto;padding:12px 12px 180px}
+.ex{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 12px;margin-bottom:14px}
+.exh{display:flex;align-items:flex-start;gap:8px}
+.exh .tx{flex:1}
+.exh h3{font-size:22px}
+.exh button.nm{border:0;background:none;padding:0;text-align:left}
+.goal{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.goal .tgt{font-size:28px}
+.note{font-size:13px;color:var(--blue);font-weight:600}
+.sets{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0 6px;margin-top:6px}
+.sets col.c1{width:24px}.sets col.c2{width:54px}.sets col.c5{width:56px}.sets col.c6{width:50px}
+.sets th{font-size:12px;color:var(--mute);font-weight:600;text-align:center;padding:0 2px}
+.sets td{text-align:center;padding:0 2px}
+.sets td.n{width:26px;font-family:var(--disp);font-weight:700;font-size:18px}
+.sets td.pv{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sets input,.sets select{width:100%;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card2);text-align:center;font-family:var(--disp);font-size:21px;font-weight:700;padding:0 2px}
+.sets input::placeholder{color:var(--acc);opacity:.6}
+.sets select{font-size:17px;appearance:none;-webkit-appearance:none}
+.sets td.ck{width:48px}
+.ckb{width:46px;height:46px;border-radius:10px;border:2px solid var(--line);background:var(--card);display:grid;place-items:center}
+.ckb svg{width:22px;height:22px;opacity:.35}
+tr.done .ckb{background:var(--ok);border-color:var(--ok);color:#fff}
+tr.done .ckb svg{opacity:1}
+tr.done input,tr.done select{background:color-mix(in srgb,var(--ok) 14%,var(--card));border-color:transparent}
+.exf{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.rest{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--ink);color:var(--bg);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:none;align-items:center;gap:10px}
+.rest.on{display:flex}
+.rest .t{font-family:var(--disp);font-size:44px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;flex:1}
+.rest .t small{display:block;font-family:Barlow,sans-serif;font-size:12px;font-weight:600;opacity:.7}
+.rest button{min-height:48px;min-width:52px;border-radius:12px;border:0;background:color-mix(in srgb,var(--bg) 16%,transparent);color:inherit;font-weight:700}
+.rest .bar{position:absolute;left:0;top:0;height:4px;background:var(--acc);transition:width .25s linear}
+</style>
+<section id="wk" aria-label="Allenamento in corso"></section>
+
+<style>
+#md{position:fixed;inset:0;z-index:20;display:none;background:rgba(0,0,0,.45);align-items:flex-end;justify-content:center}
+#md.on{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:720px;max-height:92vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.sheet .grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 10px}
+.shh{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.shh h2{flex:1;font-size:28px}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;display:none;max-width:90vw}
+#toast.on{display:block}
+.fig{position:relative;height:220px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 8px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-110%);display:none}
+.bars .br{display:grid;grid-template-columns:110px minmax(0,1fr) 42px;align-items:center;gap:8px;padding:5px 0;font-size:14px}
+.bars .tr{position:relative;height:14px;background:var(--card2);border-radius:4px}
+.bars .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0;background:var(--blue)}
+.bars .tr .zn{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed var(--mute);border-right:2px dashed var(--mute);opacity:.45}
+.bars .br b{text-align:right;font-family:var(--disp);font-size:18px}
+.cols{display:flex;align-items:flex-end;gap:4px;height:150px;padding-top:18px}
+.cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mute);gap:3px}
+.cols div i{width:100%;max-width:28px;background:var(--blue);border-radius:4px 4px 0 0;min-height:2px}
+.steps{margin:0;padding-left:20px}.steps li{margin-bottom:6px}
+</style>
+<div id="md" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
+<div id="toast" role="status"></div>
+<script src="exercises.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
