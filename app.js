@@ -1,7 +1,7 @@
 {
 // ============ STATO ============
 const KEY = 'carico.v1';
-const VERSION = '2.0 · 8 dicembre';
+const VERSION = '2.1 · 8 dicembre';
 const DEF = {v:1, profile:null,
   settings:{inc:{bil:2.5,man:2,mac:5,cav:2.5,cor:2.5}, rest:{c:150,i:90}, deload:false, sound:true, vibe:true, theme:'auto'},
   plans:[], activePlan:null, nextDay:0, workouts:[], active:null, measures:[], custom:[], coachNotes:[], chat:[]};
@@ -311,6 +311,28 @@ function ssInfo(items){
   }
   return out;
 }
+// riordina una lista di esercizi in coppie agonista/antagonista
+const ANT = {petto:['dorsali'], dorsali:['petto','spalle'], spalle:['dorsali','deltoidi post.'], 'deltoidi post.':['spalle','petto'], bicipiti:['tricipiti'], tricipiti:['bicipiti'],
+  quadricipiti:['femorali','glutei'], femorali:['quadricipiti'], glutei:['quadricipiti','adduttori'], adduttori:['glutei'], addome:['lombari','polpacci'], lombari:['addome'], polpacci:['addome'], trapezi:['petto','spalle'], avambracci:['bicipiti','tricipiti']};
+function autoPair(items, restOf){
+  const used = new Set(), out = []; let pairs = 0;
+  const mus = it => EXM[it.ex]?.m || [];
+  const anta = (a, b) => mus(a).some(m => (ANT[m] || []).some(x => mus(b).includes(x)));
+  for (let i = 0; i < items.length; i++) {
+    if (used.has(i)) continue; used.add(i);
+    let j = -1;
+    for (let k = i + 1; k < items.length; k++) if (!used.has(k) && anta(items[i], items[k]) && mus(items[i])[0] && (ANT[mus(items[i])[0]] || []).includes(mus(items[k])[0])) { j = k; break; }
+    if (j < 0) for (let k = i + 1; k < items.length; k++) if (!used.has(k) && anta(items[i], items[k])) { j = k; break; }
+    const a = items[i];
+    if (j >= 0) {
+      const b = items[j]; used.add(j); pairs++;
+      a.ss = true; b.ss = false;
+      restOf(a, b);
+      out.push(a, b);
+    } else { a.ss = false; out.push(a); }
+  }
+  return {list:out, pairs};
+}
 const ssTag = x => x ? `<span class="sstag">${x.l}${x.n}</span>` : '';
 const doneSets = w => w.items.flatMap(it => it.sets.filter(s => s.done));
 const wSets = w => doneSets(w).length;
@@ -367,16 +389,18 @@ function vPiano(){
   v.querySelector('#blank').onclick = () => { const p = {id:uid(), name:'Il mio piano', created:dstr(), days:[{id:uid(), name:'Giorno 1', items:[]}]}; S.plans.push(p); S.activePlan = p.id; S.nextDay = 0; save(); render(); };
   if (!pl) return;
   v.querySelector('#addDay').onclick = () => { pl.days.push({id:uid(), name:'Giorno ' + (pl.days.length + 1), items:[]}); save(); render(); };
-  v.querySelector('#plMenu').onclick = () => openModal(shh('Piano') + `<label class="f"><span>Nome</span><input class="inp" id="pn" value="${esc(pl.name)}"></label><div class="row"><button class="btn dng" id="pdel">Elimina piano</button><span class="sp"></span><button class="btn pri" id="pok">Salva</button></div>`, sh => {
+  v.querySelector('#plMenu').onclick = () => openModal(shh('Piano') + `<label class="f"><span>Nome</span><input class="inp" id="pn" value="${esc(pl.name)}"></label><button class="btn blk" id="ppair" style="margin-bottom:12px">Tutto il piano in superserie antagoniste</button><div class="row"><button class="btn dng" id="pdel">Elimina piano</button><span class="sp"></span><button class="btn pri" id="pok">Salva</button></div>`, sh => {
+    sh.querySelector('#ppair').onclick = () => { let n = 0; pl.days.forEach(d => { const r = autoPair(d.items, (a, b) => { a.sets = b.sets = Math.max(a.sets, b.sets); a.rest = 20; b.rest = Math.max(b.rest || 0, 90); }); d.items = r.list; n += r.pairs; }); save(); closeModal(); render(); toast(n ? `Create ${n} superserie in tutto il piano` : 'Nessuna coppia di antagonisti trovata'); };
     sh.querySelector('#pok').onclick = () => { pl.name = sh.querySelector('#pn').value.trim() || pl.name; save(); closeModal(); render(); };
     sh.querySelector('#pdel').onclick = () => confirmBox('Eliminare il piano "' + pl.name + '"? Lo storico degli allenamenti resta.', 'Elimina', () => { S.plans = S.plans.filter(x => x !== pl); S.activePlan = S.plans[0]?.id || null; save(); render(); });
   });
   v.querySelectorAll('[data-dmenu]').forEach(b => b.onclick = () => {
     const di = +b.dataset.dmenu, d = pl.days[di];
-    openModal(shh('Giorno') + `<label class="f"><span>Nome</span><input class="inp" id="dn" value="${esc(d.name)}"></label><div class="row" style="margin-bottom:12px"><button class="btn sm" id="dup"${di?'':' disabled'}>Sposta su</button><button class="btn sm" id="ddown"${di<pl.days.length-1?'':' disabled'}>Sposta giù</button><button class="btn sm" id="dnext">Fallo per prossimo</button></div><div class="row"><button class="btn dng" id="ddel">Elimina giorno</button><span class="sp"></span><button class="btn pri" id="dok">Salva</button></div>`, sh => {
+    openModal(shh('Giorno') + `<label class="f"><span>Nome</span><input class="inp" id="dn" value="${esc(d.name)}"></label><div class="row" style="margin-bottom:12px"><button class="btn sm" id="dup"${di?'':' disabled'}>Sposta su</button><button class="btn sm" id="ddown"${di<pl.days.length-1?'':' disabled'}>Sposta giù</button><button class="btn sm" id="dnext">Fallo per prossimo</button></div><button class="btn blk" id="dpair" style="margin-bottom:12px">Organizza in superserie antagoniste</button><div class="row"><button class="btn dng" id="ddel">Elimina giorno</button><span class="sp"></span><button class="btn pri" id="dok">Salva</button></div>`, sh => {
       sh.querySelector('#dok').onclick = () => { d.name = sh.querySelector('#dn').value.trim() || d.name; save(); closeModal(); render(); };
       const mv = k => { pl.days.splice(di, 1); pl.days.splice(di + k, 0, d); save(); closeModal(); render(); };
       sh.querySelector('#dup').onclick = () => mv(-1); sh.querySelector('#ddown').onclick = () => mv(1);
+      sh.querySelector('#dpair').onclick = () => { const r = autoPair(d.items, (a, b) => { a.sets = b.sets = Math.max(a.sets, b.sets); a.rest = 20; b.rest = Math.max(b.rest || 0, 90); }); d.items = r.list; save(); closeModal(); render(); toast(r.pairs ? `Create ${r.pairs} superserie` : 'Nessuna coppia di antagonisti trovata'); };
       sh.querySelector('#dnext').onclick = () => { S.nextDay = di; pickDay = null; save(); closeModal(); toast('Sarà il prossimo allenamento'); };
       sh.querySelector('#ddel').onclick = () => confirmBox('Eliminare "' + d.name + '"?', 'Elimina', () => { pl.days.splice(di, 1); save(); render(); });
     });
@@ -469,10 +493,12 @@ function drawWorkout(){
   <div class="wkb">${S.settings.deload ? '<div class="card" style="border-color:var(--blue)"><b>Settimana di scarico attiva</b><div class="sub">Pesi ridotti del 15%. Disattivala nelle impostazioni.</div></div>' : ''}
   <div id="cards">${(ssI => A.items.map((it, i) => cardHTML(it, i, ssI)).join(''))(ssInfo(A.items))}</div>${A.items.length ? '' : '<div class="empty">Aggiungi il primo esercizio.</div>'}
   <button class="btn blk" id="wkAdd">+ Aggiungi esercizio</button>
+  ${A.items.length > 1 && !A.items.some(x => x.ss) ? '<button class="btn blk" id="wkPair" style="margin-top:10px">Organizza questa seduta in superserie antagoniste</button>' : ''}
   <button class="btn blk ghost dng" id="wkDiscard" style="margin-top:10px">Annulla allenamento</button></div>
   <div class="rest" id="rest"><div class="bar" id="restBar"></div><div class="t"><small>Recupero</small><span id="restT">0:00</span></div><button id="rM">−15</button><button id="rP">+15</button><button id="rS">Salta</button></div>`;
   w.querySelector('#wkMin').onclick = closeWorkout;
   w.querySelector('#wkEnd').onclick = finishWorkout;
+  w.querySelector('#wkPair')?.addEventListener('click', () => { const r = autoPair(A.items, (a, b) => { const n = Math.max(a.sets.length, b.sets.length); [a, b].forEach(x => { while (x.sets.length < n) x.sets.push({w:'', r:'', rir:null, done:false}); }); a.plan.rest = 20; b.plan.rest = Math.max(b.plan.rest, 90); }); A.items = r.list; save(); drawWorkout(); toast(r.pairs ? `Create ${r.pairs} superserie` : 'Nessuna coppia di antagonisti trovata'); });
   w.querySelector('#wkAsk')?.addEventListener('click', () => H.openCoachSheet());
   w.querySelector('#wkAdd').onclick = () => pickExercise(ex => { const e = EXM[ex]; const c = e.t === 'c'; A.items.push({ex, plan:{lo:c?6:10, hi:c?10:15, rir:2, rest:c?S.settings.rest.c:S.settings.rest.i}, note:'', sets:[0,1,2].map(() => ({w:'', r:'', rir:null, done:false}))}); save(); drawWorkout(); });
   w.querySelector('#wkDiscard').onclick = () => confirmBox('Annullare l’allenamento? Le serie registrate verranno perse.', 'Annulla allenamento', () => { S.active = null; save(); closeWorkout(); });
