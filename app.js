@@ -222,7 +222,7 @@ function vOggi(){
     h += `<div class="card hero"><div class="row"><div class="tx" style="flex:1"><h2 class="h2" style="margin:0">Allenamento in corso</h2><div class="sub">${esc(S.active.name)} · iniziato ${new Date(S.active.start).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</div></div><button class="btn pri" id="resume">Riprendi</button></div></div>`;
   }
   if (!S.profile && !S.plans.length) {
-    h += `<div class="card hero"><h2 class="h2" style="font-size:32px">Costruiamo il tuo piano</h2><p class="sub" style="margin:0 0 16px">Rispondi a poche domande: obiettivo, giorni, durata e attrezzatura. ${H.ai ? 'Claude prepara il programma su misura, poi puoi rivederlo con lui in chat. ' : 'Ti preparo un programma con serie, ripetizioni e recuperi. '}A ogni allenamento ti dico che peso usare.</p><button class="btn pri blk" id="wiz">Crea il mio piano</button></div>
+    h += `<div class="card hero"><h2 class="h2" style="font-size:32px">Costruiamo il tuo piano</h2><p class="sub" style="margin:0 0 16px">Rispondi a poche domande: obiettivo, giorni, durata e attrezzatura. ${H.ai ? (H.engine === 'gemini' ? 'Il coach' : 'Claude') + ' prepara il programma su misura, poi puoi rivederlo con lui in chat. ' : 'Ti preparo un programma con serie, ripetizioni e recuperi. '}A ogni allenamento ti dico che peso usare.</p><button class="btn pri blk" id="wiz">Crea il mio piano</button></div>
     <div class="card"><b>Preferisci fare da solo?</b><p class="sub" style="margin:4px 0 12px">Puoi registrare un allenamento libero o costruire un piano a mano dalla sezione Piano.</p><button class="btn blk" id="free">Inizia un allenamento libero</button></div>`;
   } else if (pl && pl.days.length) {
     const di = pickDay ?? (S.nextDay % pl.days.length);
@@ -265,7 +265,7 @@ function wizard(){
   <div class="grid2"><label class="f"><span>Sesso</span><select class="inp" name="sex"><option value="m"${p.sex==='m'?' selected':''}>Uomo</option><option value="f"${p.sex==='f'?' selected':''}>Donna</option><option value="x"${p.sex==='x'?' selected':''}>Preferisco non dirlo</option></select></label>
   <label class="f"><span>Peso corporeo (kg)</span><input class="inp" name="bw" inputmode="decimal" value="${esc(fnum(p.bw,1))}"></label></div>
   <label class="f"><span>Altro da sapere (facoltativo)</span><textarea class="inp" name="extra" rows="3" placeholder="Infortuni, esercizi che ami o vuoi evitare, macchine che hai, orari…">${esc(p.extra || '')}</textarea></label>
-  ${H.ai ? '<button class="btn pri blk" type="submit" data-ai="1">Crea il piano con Claude</button><button class="btn blk ghost" type="submit" data-ai="0" style="margin-top:8px">Genera subito senza Claude</button>' : '<button class="btn pri blk" type="submit" data-ai="0">Genera il piano</button>'}</form>`, sh => {
+  ${H.ai ? '<button class="btn pri blk" type="submit" data-ai="1">Crea il piano con ' + (H.engine === 'gemini' ? 'il coach' : 'Claude') + '</button><button class="btn blk ghost" type="submit" data-ai="0" style="margin-top:8px">Genera subito senza coach</button>' : '<button class="btn pri blk" type="submit" data-ai="0">Genera il piano</button>'}</form>`, sh => {
     sh.querySelectorAll('.seg[data-k]').forEach(g => g.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); p[g.dataset.k] = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v; }));
     sh.querySelector('[data-multi]').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); p.prio = [...sh.querySelectorAll('[data-multi] [aria-pressed=true]')].map(x => x.dataset.v); });
     sh.querySelector('#wf').onsubmit = e => {
@@ -627,7 +627,7 @@ function exInfo(id){
   <a class="btn blk" href="${yt}" target="_blank" rel="noopener" style="margin:14px 0;text-decoration:none;color:var(--ink)">Guarda i video su YouTube</a>
   ${pts.length ? `<h3 style="font-size:22px;margin-bottom:6px">Il tuo massimale stimato</h3><div class="fig" id="xfig" style="height:180px"></div>` : ''}
   ${last ? `<p class="sub">Ultima volta, ${fdate(last.wk.date,{day:'numeric',month:'long'})}: ${last.sets.map(s => (s.w ? fnum(s.w,2) : 'cl') + '×' + s.r).join(', ')}</p>` : ''}
-  ${H.ai ? '<button class="btn blk" id="xask" style="margin-bottom:10px">Chiedi a Claude su questo esercizio</button>' : ''}${e.custom ? '<button class="btn dng blk" id="xdel">Elimina esercizio personalizzato</button>' : ''}`, sh => {
+  ${H.ai ? '<button class="btn blk" id="xask" style="margin-bottom:10px">Chiedi al coach su questo esercizio</button>' : ''}${e.custom ? '<button class="btn dng blk" id="xdel">Elimina esercizio personalizzato</button>' : ''}`, sh => {
     if (pts.length) lineChart(sh.querySelector('#xfig'), pts, 'kg');
     sh.querySelector('#xask')?.addEventListener('click', () => { closeModal(); H.askAbout(`Ho un dubbio su «${e.n}»: `); });
     sh.querySelector('#xdel')?.addEventListener('click', () => confirmBox('Eliminare "' + e.n + '"? Resterà nello storico come esercizio rimosso.', 'Elimina', () => { S.custom = S.custom.filter(x => x.id !== id); buildEx(); save(); render(); }));

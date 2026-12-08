@@ -119,7 +119,7 @@ function chatHTML(sheet){
   return `<div class="chat${sheet ? ' insheet' : ''}"><div class="msgs" id="msgs">${msgsHTML()}</div>
   <div class="chips sugg" id="sugg">${SUGG.map((s, i) => `<button class="chip" data-sg="${i}">${s[0]}</button>`).join('')}</div>
   <form class="cin" id="cin"><button type="button" class="ib" id="mic" aria-label="Detta"${DICT ? '' : ' hidden'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-  <textarea id="ctext" rows="1" placeholder="Scrivi a Claude…" aria-label="Messaggio"></textarea>
+  <textarea id="ctext" rows="1" placeholder="Scrivi al coach…" aria-label="Messaggio"></textarea>
   <button class="send" id="csend" aria-label="Invia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form></div>`;
 }
 let chatRoot = null;
@@ -151,11 +151,16 @@ function bindProps(){
 }
 H.viewCoach = () => {
   const v = $('#view');
-  v.innerHTML = `<div class="row" style="margin-bottom:6px"><h1 class="ttl" style="flex:1;margin:4px 0">Coach</h1><button class="btn sm ghost" id="cnew">Nuova chat</button><button class="btn sm ghost" id="cmem">Cosa sa di te</button></div>` + (SAMPLE ? chatHTML(false) : `<div class="empty">${H.ai === false && H.aiChecked ? 'Il coach non è disponibile in questa visualizzazione. Apri Carico da Claude, con l’accesso effettuato.' : 'Collegamento a Claude…'}</div>`);
+  v.innerHTML = `<div class="row" style="margin-bottom:6px"><h1 class="ttl" style="flex:1;margin:4px 0">Coach</h1><button class="btn sm ghost" id="cnew">Nuova chat</button><button class="btn sm ghost" id="cmem">Cosa sa di te</button></div>` + (SAMPLE ? chatHTML(false) : noEngineHTML()) + (H.engine === 'gemini' && SAMPLE ? `<p class="sub" style="text-align:center;margin:6px 0 0">Motore: Gemini gratuito · <button class="btn sm ghost" id="ceng" style="min-height:32px">cambia</button></p>` : '');
   if (SAMPLE) bindChat(v);
+  v.querySelector('#ceng')?.addEventListener('click', geminiSetup); v.querySelector('#csetup')?.addEventListener('click', geminiSetup);
   v.querySelector('#cnew').onclick = () => { if (busy) return; if (!(A.S.chat || []).length) return; A.confirmBox('Iniziare una nuova conversazione? Quella attuale verrà cancellata (piano e note restano).', 'Nuova chat', () => { A.S.chat = []; A.save(); A.render(); }); };
   v.querySelector('#cmem').onclick = memSheet;
 };
+function noEngineHTML(){
+  if (H.engine === 'gemini') return `<div class="card hero"><h2 class="h2" style="font-size:30px">Attiva il coach</h2><p class="sub" style="margin:0 0 14px">Il coach usa Gemini di Google, gratis. Ti serve una chiave personale: si crea in un minuto con il tuo account Google.</p><button class="btn pri blk" id="csetup">Attiva il coach gratis</button></div>`;
+  return `<div class="empty">${H.aiChecked ? 'Il coach non è disponibile in questa visualizzazione. Apri Carico da Claude, con l’accesso effettuato.' : 'Collegamento a Claude…'}</div>`;
+}
 function memSheet(){
   const N = A.S.coachNotes || [];
   A.openModal(A.shh('Cosa sa di te il coach') + `<p class="sub" style="margin-top:-6px">Note che Claude salva quando gli dici cose utili da ricordare, come infortuni o preferenze. Puoi aggiungerne o toglierne.</p>
@@ -166,7 +171,8 @@ function memSheet(){
   });
 }
 H.openCoachSheet = (prefill) => {
-  A.openModal(A.shh('Coach') + (SAMPLE ? chatHTML(true) : '<div class="empty">Collegamento a Claude…</div>'), sh => { if (SAMPLE) { bindChat(sh); if (prefill) { const ta = sh.querySelector('#ctext'); ta.value = prefill; ta.focus(); } } }, () => { chatRoot = null; if (A.cur === 'coach') A.render(); });
+  if (!SAMPLE && H.engine === 'gemini') { geminiSetup(); return; }
+  A.openModal(A.shh('Coach') + (SAMPLE ? chatHTML(true) : noEngineHTML()), sh => { if (SAMPLE) { bindChat(sh); if (prefill) { const ta = sh.querySelector('#ctext'); ta.value = prefill; ta.focus(); } } }, () => { chatRoot = null; if (A.cur === 'coach') A.render(); });
 };
 H.askAbout = text => {
   if (A.wkOpen()) { H.openCoachSheet(text); return; }
@@ -177,7 +183,7 @@ H.planFromWizard = p => {
   const E = {completa:'una palestra completamente attrezzata', casa:'casa, con manubri, panca e sbarra per trazioni'};
   const t = `Creami un piano di allenamento.\n- Obiettivo: ${L[p.goal]}\n- Esperienza: ${p.level}\n- Giorni a settimana: ${p.days}\n- Durata seduta: ${p.minutes} minuti\n- Dove: ${E[p.equip]}${p.prio?.length ? `\n- Muscoli su cui insistere: ${p.prio.join(', ')}` : ''}${p.bw ? `\n- Peso corporeo: ${p.bw} kg` : ''}${p.extra ? `\n- Altro: ${p.extra}` : ''}\nSe ti manca qualcosa di importante chiedimelo, altrimenti proponimi direttamente il piano.`;
   const go = () => send(t);
-  if (SAMPLE) go(); else { A.toast('Collegamento a Claude…'); const iv = setInterval(() => { if (SAMPLE) { clearInterval(iv); A.render(); go(); } }, 400); setTimeout(() => clearInterval(iv), 20000); }
+  if (SAMPLE) go(); else if (H.engine === 'gemini') { H.pending = go; geminiSetup(); } else { A.toast('Collegamento a Claude…'); const iv = setInterval(() => { if (SAMPLE) { clearInterval(iv); A.render(); go(); } }, 400); setTimeout(() => clearInterval(iv), 20000); }
 };
 
 // ============ CONTESTO E STRUMENTI ============
@@ -325,7 +331,7 @@ async function send(text){
   } catch(e) {
     am.text = e?.text || am.text;
     if (e?.name === 'AbortError' || e?.code === 'aborted') am.err = am.text ? '' : 'Interrotto.';
-    else am.err = e?.code === 'rate_limited' ? 'Troppe richieste ravvicinate: riprova tra un minuto.' : e?.code === 'not_granted' ? 'Serve il permesso per usare Claude in questa app.' : 'Non sono riuscito a rispondere. Riprova.';
+    else am.err = e?.code === 'bad_key' ? 'La chiave Gemini non funziona: controllala in Coach → cambia.' : e?.code === 'network' ? 'Nessuna connessione: riprova quando sei online.' : e?.code === 'rate_limited' ? (H.engine === 'gemini' ? 'Limite del piano gratuito raggiunto: riprova tra un po’ (i limiti giornalieri si azzerano ogni giorno).' : 'Troppe richieste ravvicinate: riprova tra un minuto.') : e?.code === 'not_granted' ? 'Serve il permesso per usare Claude in questa app.' : 'Non sono riuscito a rispondere. Riprova.';
   }
   // sposta la risposta testuale dopo le proposte create durante la risposta, se è vuota la toglie
   const idx = C.indexOf(am);
@@ -333,14 +339,121 @@ async function send(text){
   busy = false; ctrl = null; curAm = null; A.save(); drawMsgs();
 }
 
+
+// ============ MOTORE GEMINI (versione fuori da Claude) ============
+const GK = 'carico.gemini', GM = 'carico.gemini.model';
+const gGet = k => { try { return localStorage.getItem(k) || ''; } catch(e) { return ''; } };
+const gSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch(e) {} };
+const GURL = 'https://generativelanguage.googleapis.com/v1beta/';
+function cleanSchema(sc){
+  if (!sc || typeof sc !== 'object') return sc;
+  if (sc.type === 'object' && (!sc.properties || !Object.keys(sc.properties).length)) return undefined;
+  const o = {}; for (const k of ['type', 'description', 'enum', 'required']) if (sc[k] != null) o[k] = sc[k];
+  if (sc.properties) { o.properties = {}; for (const [k, v] of Object.entries(sc.properties)) o.properties[k] = cleanSchema(v); }
+  if (sc.items) o.items = cleanSchema(sc.items);
+  return o;
+}
+function geminiSample(key, model){
+  return async (input, opts = {}) => {
+    const sys = input[0].content.replace(/\n\nConferma di aver capito\.$/, '');
+    const contents = input.slice(2).map(m => ({role:m.role === 'assistant' ? 'model' : 'user', parts:[{text:m.content}]}));
+    const tools = opts.tools?.length ? [{functionDeclarations:opts.tools.map(t => { const d = {name:t.name, description:t.description}; const ps = cleanSchema(t.inputSchema); if (ps) d.parameters = ps; return d; })}] : undefined;
+    let full = '';
+    for (let step = 0; step < 8; step++) {
+      let r;
+      try { r = await fetch(`${GURL}models/${encodeURIComponent(model)}:generateContent`, {method:'POST', headers:{'content-type':'application/json', 'x-goog-api-key':key}, signal:opts.signal,
+        body:JSON.stringify({systemInstruction:{parts:[{text:sys}]}, contents, tools, generationConfig:{temperature:.6, maxOutputTokens:8192}})}); }
+      catch(e) { if (e.name === 'AbortError') throw e; const er = new Error('rete'); er.code = 'network'; er.text = full; throw er; }
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        const er = new Error(j.error?.message || 'HTTP ' + r.status);
+        er.code = r.status === 429 ? 'rate_limited' : (r.status === 400 && /api key/i.test(er.message)) || r.status === 401 || r.status === 403 ? 'bad_key' : 'error';
+        er.text = full; throw er;
+      }
+      const j = await r.json(); const cand = j.candidates?.[0]; const parts = cand?.content?.parts || [];
+      contents.push({role:'model', parts});
+      const txt = parts.filter(p => p.text && !p.thought).map(p => p.text).join('');
+      if (txt) { full += (full ? '\n\n' : '') + txt; opts.onText?.({text:full, delta:txt}); }
+      const calls = parts.filter(p => p.functionCall);
+      if (!calls.length) return {text:full, truncated:cand?.finishReason === 'MAX_TOKENS'};
+      const resp = [];
+      for (const p of calls) {
+        const t = opts.tools.find(x => x.name === p.functionCall.name); let out;
+        try { out = t ? await t.execute(p.functionCall.args || {}) : {errore:'strumento sconosciuto'}; } catch(e) { out = {errore:e.message}; }
+        resp.push({functionResponse:{name:p.functionCall.name, response:(out && typeof out === 'object' && !Array.isArray(out)) ? out : {risultato:out}}});
+      }
+      contents.push({role:'user', parts:resp});
+    }
+    return {text:full, truncated:true};
+  };
+}
+async function geminiModels(key){
+  const r = await fetch(`${GURL}models?pageSize=200`, {headers:{'x-goog-api-key':key}});
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error?.message || 'HTTP ' + r.status); }
+  const j = await r.json();
+  return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/i.test(m.name) && !/image|tts|audio|live|embed|robotics|computer/i.test(m.name))
+    .map(m => ({id:m.name.replace(/^models\//, ''), label:m.displayName || m.name}));
+}
+function pickDefault(list){
+  const ids = list.map(m => m.id);
+  return ['gemini-flash-latest'].find(x => ids.includes(x)) || ids.find(x => /flash/.test(x) && !/lite|preview|exp/.test(x)) || ids.find(x => /flash/.test(x)) || ids[0];
+}
+function geminiSetup(){
+  const key = gGet(GK), model = gGet(GM);
+  A.openModal(A.shh('Motore del coach') + `
+  <p>Il coach di questa versione usa <b>Gemini di Google</b> con il piano gratuito. Serve una chiave personale, gratis, che resta salvata solo su questo telefono.</p>
+  <ol class="steps"><li>Apri <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> ed entra con il tuo account Google.</li><li>Tocca <b>Create API key</b> (o "Crea chiave API") e copiala.</li><li>Incollala qui sotto e tocca Verifica.</li></ol>
+  <label class="f"><span>Chiave API Gemini</span><input class="inp" id="gk" autocomplete="off" spellcheck="false" placeholder="AIza…" value="${esc(key)}"></label>
+  <div id="gmw">${model ? `<label class="f"><span>Modello</span><select class="inp" id="gm"><option>${esc(model)}</option></select></label>` : ''}</div>
+  <p class="sub">Nota: con il piano gratuito Google può usare i messaggi e i dati inviati al coach (piano, allenamenti, note) per migliorare i suoi prodotti. Ci sono anche limiti giornalieri di utilizzo.</p>
+  <div class="row"><button class="btn dng" id="gdel"${key ? '' : ' hidden'}>Rimuovi chiave</button><span class="sp"></span><button class="btn pri" id="gok">Verifica e salva</button></div>`, sh => {
+    const ok = sh.querySelector('#gok');
+    if (key) geminiModels(key).then(l => fillModels(sh, l, model)).catch(() => {});
+    ok.onclick = async () => {
+      const k = sh.querySelector('#gk').value.trim(); if (!k) { A.toast('Incolla la chiave'); return; }
+      ok.disabled = true; ok.textContent = 'Verifico…';
+      try {
+        const list = await geminiModels(k); if (!list.length) throw new Error('nessun modello disponibile');
+        const sel = sh.querySelector('#gm'); const chosen = sel && list.some(m => m.id === sel.value) ? sel.value : pickDefault(list);
+        gSet(GK, k); gSet(GM, chosen); SAMPLE = geminiSample(k, chosen); H.ai = true;
+        A.closeModal(); A.toast('Coach attivo'); A.render(); if (A.wkOpen()) A.drawWorkout();
+        if (H.pending) { const f = H.pending; H.pending = null; setTimeout(f, 100); }
+      } catch(e) { ok.disabled = false; ok.textContent = 'Verifica e salva'; A.toast('Chiave non valida o rete assente'); }
+    };
+    sh.querySelector('#gdel').onclick = () => { gSet(GK, ''); gSet(GM, ''); SAMPLE = null; A.closeModal(); A.render(); };
+  });
+}
+function fillModels(sh, list, cur){
+  const w = sh.querySelector('#gmw'); if (!w) return;
+  const sel = cur && list.some(m => m.id === cur) ? cur : pickDefault(list);
+  w.innerHTML = `<label class="f"><span>Modello</span><select class="inp" id="gm">${list.map(m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.label)} (${esc(m.id)})</option>`).join('')}</select></label>`;
+}
+function webSpeech(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
+  let rec = null; const cb = {p:() => {}, f:() => {}, s:() => {}};
+  return {
+    start(){ rec = new SR(); rec.lang = 'it-IT'; rec.interimResults = true; rec.continuous = true;
+      rec.onresult = e => { let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) cb.f({text:t.trim()}); else interim += t; } if (interim) cb.p({text:interim.trim()}); };
+      rec.onend = () => cb.s({state:'idle', reason:'stopped'}); rec.onerror = () => cb.s({state:'idle', reason:'error'});
+      rec.start(); cb.s({state:'listening'}); return Promise.resolve(); },
+    stop(){ try { rec && rec.stop(); } catch(e) {} return Promise.resolve(); },
+    onPartial(f){ cb.p = f; }, onFinal(f){ cb.f = f; }, onState(f){ cb.s = f; }
+  };
+}
+
 // ============ BACKUP ============
 async function initDownloads(){ DL = await claude.use('downloads'); if (DL) H.download = (name, text) => DL.save({filename:name, data:text}).then(() => A.toast('File salvato')).catch(() => A.toast('Download annullato')); }
 
 // ============ AVVIO ============
+H.engine = 'claude'; H.aiName = 'Claude';
 if (window.claude && claude.use) {
   claude.use('sample').then(s => { SAMPLE = s; H.ai = !!s; H.aiChecked = true; A.render(); if (A.wkOpen()) A.drawWorkout(); }).catch(() => { H.aiChecked = true; });
   claude.use('dictation').then(d => { DICT = d; }).catch(() => {});
   initDownloads().catch(() => {});
   initCloud().catch(() => {});
-} else { H.aiChecked = true; }
+} else {
+  H.engine = 'gemini'; H.aiName = 'il coach'; H.ai = true; H.aiChecked = true; DICT = webSpeech();
+  const k = gGet(GK), m = gGet(GM); if (k && m) SAMPLE = geminiSample(k, m);
+  H.setupEngine = geminiSetup;
+}
 };
