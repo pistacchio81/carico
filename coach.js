@@ -333,7 +333,7 @@ async function send(text){
     const big = /piano|programma|scheda/i.test(text);
     status = big ? 'Preparo il piano: di solito 20–60 secondi…' : 'Ci penso…';
     clearTimeout(stTimer); stTimer = setTimeout(() => { if (busy) setStatus('Ancora un attimo, sto completando…'); }, 45000);
-    const killer = setTimeout(() => ctrl && ctrl.abort(), 180000);
+    const killer = setTimeout(() => ctrl && ctrl.abort(), 360000);
     try { wakeL = await navigator.wakeLock?.request('screen'); } catch(e) {}
     const res = await SAMPLE(buildInput(), {cache:false, modelTier:'default', tools:TOOLS_RUN, signal:ctrl.signal,
       onText:({text:t}) => { am.text = t; const el = chatRoot?.querySelector('.bub.ai.cur'); if (el) { el.innerHTML = md(t); const m = chatRoot.querySelector('#msgs'); m.scrollTop = m.scrollHeight; } else drawMsgs(); }});
@@ -344,22 +344,23 @@ async function send(text){
     eDet = (e?.code ? e.code + ': ' : '') + (e?.message || '');
     am.text = e?.text || am.text;
     if (e?.name === 'AbortError' || e?.code === 'aborted') am.err = am.text ? '' : 'Interrotto: se ci metteva troppo, riprova con una richiesta più semplice.';
-    else am.err = e?.code === 'bad_key' ? 'La chiave Gemini non funziona: controllala in Coach → cambia.' : e?.code === 'network' ? 'La connessione con Google si è interrotta durante la risposta. Succede spesso se lo schermo si spegne o se cambi app mentre il coach lavora: riprova tenendo l’app aperta.' : e?.code === 'timeout' ? 'Il coach ci ha messo più di 2 minuti. Riprova; se succede ancora, in Coach → cambia scegli un modello «Flash».' : e?.code === 'busy' ? 'I server di Google sono sovraccarichi in questo momento: riprova tra qualche minuto.' : e?.code === 'rate_limited' ? (H.engine === 'gemini' ? 'Limite del piano gratuito raggiunto: riprova tra un po’ (i limiti giornalieri si azzerano ogni giorno).' : 'Troppe richieste ravvicinate: riprova tra un minuto.') : e?.code === 'not_granted' ? 'Serve il permesso per usare Claude in questa app.' : 'Non sono riuscito a rispondere. Riprova.';
+    else am.err = e?.code === 'bad_key' ? 'La chiave Gemini non funziona: controllala in Coach → cambia.' : e?.code === 'network' ? 'La connessione con Google si è interrotta durante la risposta. Succede spesso se lo schermo si spegne o se cambi app mentre il coach lavora: riprova tenendo l’app aperta.' : e?.code === 'timeout' ? 'Google non ha risposto in tempo, anche con un modello più veloce. Riprova tra qualche minuto: sul piano gratuito a volte le richieste restano in coda.' : e?.code === 'busy' ? 'I server di Google sono sovraccarichi in questo momento: riprova tra qualche minuto.' : e?.code === 'rate_limited' ? (H.engine === 'gemini' ? 'Limite del piano gratuito raggiunto: riprova tra un po’ (i limiti giornalieri si azzerano ogni giorno).' : 'Troppe richieste ravvicinate: riprova tra un minuto.') : e?.code === 'not_granted' ? 'Serve il permesso per usare Claude in questa app.' : 'Non sono riuscito a rispondere. Riprova.';
   }
   // sposta la risposta testuale dopo le proposte create durante la risposta, se è vuota la toglie
   const idx = C.indexOf(am);
   if (!am.text && !am.err) C.splice(idx, 1);
   try { wakeL && wakeL.release(); } catch(e) {} wakeL = null;
   if (am.err && eDet) am.det = eDet; eDet = '';
-  busy = false; ctrl = null; curAm = null; status = ''; clearTimeout(stTimer); A.save(); drawMsgs();
+  busy = false; ctrl = null; curAm = null; status = ''; clearTimeout(stTimer); A.save(); drawMsgs(); if (H.engine === 'gemini' && A.cur === 'coach' && !A.wkOpen()) { const f = document.querySelector('#view p.sub'); if (f) f.firstChild.textContent = 'Motore: Gemini gratuito (' + gGet(GM) + ') · '; }
 }
 
 
 // ============ MOTORE GEMINI (versione fuori da Claude) ============
-const GK = 'carico.gemini', GM = 'carico.gemini.model';
+const GK = 'carico.gemini', GM = 'carico.gemini.model', GL = 'carico.gemini.list';
 const gGet = k => { try { return localStorage.getItem(k) || ''; } catch(e) { return ''; } };
 const gSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch(e) {} };
 const GURL = 'https://generativelanguage.googleapis.com/v1beta/';
+const STATUS = {leggi_storico:'Leggo il tuo storico…', leggi_progressi:'Analizzo i progressi…', leggi_libreria_esercizi:'Scelgo gli esercizi…', proponi_piano:'Preparo la proposta di piano…', proponi_modifica_seduta:'Preparo la modifica…', salva_nota_coach:'Salvo una nota…'};
 function cleanSchema(sc){
   if (!sc || typeof sc !== 'object') return sc;
   if (sc.type === 'object' && (!sc.properties || !Object.keys(sc.properties).length)) return undefined;
@@ -374,35 +375,74 @@ function geminiSample(key, model){
     const sys = input[0].content.replace(/\n\nConferma di aver capito\.$/, '');
     const contents = input.slice(2).map(m => ({role:m.role === 'assistant' ? 'model' : 'user', parts:[{text:m.content}]}));
     const tools = opts.tools?.length ? [{functionDeclarations:opts.tools.map(t => { const d = {name:t.name, description:t.description}; const ps = cleanSchema(t.inputSchema); if (ps) d.parameters = ps; return d; })}] : undefined;
-    let full = '';
+    let full = '', switched = false;
+    const T0 = Date.now();
+    // una chiamata in streaming: la connessione resta viva e il timeout scatta solo se non arriva nulla per 70 s
+    const once = async () => {
+      const ac = new AbortController(); let idle = null, why = '';
+      const bump = () => { clearTimeout(idle); idle = setTimeout(() => { why = 'timeout'; ac.abort(); }, 70000); };
+      const stop = () => { why = 'user'; ac.abort(); };
+      opts.signal?.addEventListener('abort', stop); bump();
+      try {
+        const r = await fetch(`${GURL}models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {method:'POST', headers:{'content-type':'application/json', 'x-goog-api-key':key}, signal:ac.signal,
+          body:JSON.stringify({systemInstruction:{parts:[{text:sys}]}, contents, tools, generationConfig:{temperature:.6, maxOutputTokens:8192, ...(gThink ? {thinkingConfig:gThink} : {})}})});
+        if (!r.ok) return {resp:r};
+        const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', txt = '', finish = null; const parts = [];
+        for (;;) {
+          const {value, done} = await rd.read(); if (done) break; bump();
+          buf += dec.decode(value, {stream:true}); let i;
+          while ((i = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+            if (!line.startsWith('data:')) continue;
+            let j; try { j = JSON.parse(line.slice(5)); } catch(e) { continue; }
+            if (j.error) { const er = new Error(j.error.message || 'errore'); er.code = j.error.code === 429 ? 'rate_limited' : 'error'; throw er; }
+            const c = j.candidates?.[0]; if (c?.finishReason) finish = c.finishReason;
+            for (const p of c?.content?.parts || []) {
+              parts.push(p);
+              if (p.text && !p.thought) { txt += p.text; opts.onText?.({text:(full ? full + '\n\n' : '') + txt, delta:p.text}); }
+              else if (p.functionCall) opts.onStatus?.(STATUS[p.functionCall.name] || 'Il coach sta lavorando…');
+            }
+          }
+        }
+        return {parts, txt, finish};
+      } catch(e) {
+        if (why === 'user' || opts.signal?.aborted) { const er = new Error('interrotto'); er.name = 'AbortError'; throw er; }
+        if (typeof e.code === 'string') throw e;
+        const er = new Error(why === 'timeout' ? 'nessun dato da Google per 70 secondi' : (e.message || 'rete')); er.code = why === 'timeout' ? 'timeout' : 'network'; er.text = full; throw er;
+      } finally { clearTimeout(idle); opts.signal?.removeEventListener('abort', stop); }
+    };
+    const fallback = async () => {
+      let ids = []; try { ids = JSON.parse(gGet(GL) || '[]'); } catch(e) {}
+      if (!ids.length) { try { ids = (await geminiModels(key)).map(m => m.id); gSet(GL, JSON.stringify(ids)); } catch(e) {} }
+      const ok = x => x !== model && !/preview|exp|pro/.test(x);
+      return ids.find(x => ok(x) && /flash-lite/.test(x)) || ids.find(x => ok(x) && /flash/.test(x)) || null;
+    };
     for (let step = 0; step < 8; step++) {
-      const once = async () => {
-        const ac = new AbortController(), to = setTimeout(() => ac.abort(), 120000), stop = () => ac.abort();
-        opts.signal?.addEventListener('abort', stop);
-        try {
-          return await fetch(`${GURL}models/${encodeURIComponent(model)}:generateContent`, {method:'POST', headers:{'content-type':'application/json', 'x-goog-api-key':key}, signal:ac.signal,
-            body:JSON.stringify({systemInstruction:{parts:[{text:sys}]}, contents, tools, generationConfig:{temperature:.6, maxOutputTokens:8192, ...(gThink ? {thinkingConfig:gThink} : {})}})});
-        } catch(e) {
-          if (opts.signal?.aborted) { const er = new Error('interrotto'); er.name = 'AbortError'; throw er; }
-          const er = new Error(ac.signal.aborted ? 'nessuna risposta entro 2 minuti' : (e.message || 'rete')); er.code = ac.signal.aborted ? 'timeout' : 'network'; er.text = full; throw er;
-        } finally { clearTimeout(to); opts.signal?.removeEventListener('abort', stop); }
-      };
-      let r;
-      try { r = await once(); }
-      catch(e) { if (e.code === 'network' && !document.hidden) { await new Promise(res => setTimeout(res, 1500)); r = await once(); } else throw e; }
-      if (!r.ok && r.status === 400 && gThink) { const jt = await r.clone().json().catch(() => ({})); if (/thinking/i.test(jt.error?.message || '')) { gThink = gThink.thinkingLevel ? {thinkingBudget:1024} : null; step--; continue; } }
-      if (!r.ok) {
+      if (Date.now() - T0 > 300000) { const er = new Error('oltre 5 minuti'); er.code = 'timeout'; er.text = full; throw er; }
+      opts.onStatus?.(step === 0 ? 'Il coach sta pensando…' : 'Il coach sta scrivendo la risposta…');
+      let res;
+      try { res = await once(); }
+      catch(e) {
+        if (e.code === 'network' && !document.hidden) { await new Promise(r => setTimeout(r, 1500)); res = await once(); }
+        else if (e.code === 'timeout' && !switched) {
+          const alt = await fallback(); if (!alt) throw e;
+          switched = true; model = alt; gSet(GM, alt); opts.onStatus?.('Il modello era lento, passo a ' + alt + '…'); A.toast('Passato al modello più veloce: ' + alt);
+          res = await once();
+        } else throw e;
+      }
+      if (res.resp) {
+        const r = res.resp;
+        if (r.status === 400 && gThink) { const jt = await r.clone().json().catch(() => ({})); if (/thinking/i.test(jt.error?.message || '')) { gThink = gThink.thinkingLevel ? {thinkingBudget:1024} : null; step--; continue; } }
         const j = await r.json().catch(() => ({}));
         const er = new Error(j.error?.message || 'HTTP ' + r.status);
         er.code = r.status === 500 || r.status === 503 ? 'busy' : r.status === 429 ? 'rate_limited' : (r.status === 400 && /api key/i.test(er.message)) || r.status === 401 || r.status === 403 ? 'bad_key' : 'error';
         er.text = full; throw er;
       }
-      const j = await r.json(); const cand = j.candidates?.[0]; const parts = cand?.content?.parts || [];
-      contents.push({role:'model', parts});
-      const txt = parts.filter(p => p.text && !p.thought).map(p => p.text).join('');
-      if (txt) { full += (full ? '\n\n' : '') + txt; opts.onText?.({text:full, delta:txt}); }
+      const {parts, txt, finish} = res;
+      contents.push({role:'model', parts:parts.length ? parts : [{text:''}]});
+      if (txt) full += (full ? '\n\n' : '') + txt;
       const calls = parts.filter(p => p.functionCall);
-      if (!calls.length) return {text:full, truncated:cand?.finishReason === 'MAX_TOKENS'};
+      if (!calls.length) return {text:full, truncated:finish === 'MAX_TOKENS'};
       const resp = [];
       for (const p of calls) {
         const t = opts.tools.find(x => x.name === p.functionCall.name); let out;
@@ -423,7 +463,7 @@ async function geminiModels(key){
 }
 function pickDefault(list){
   const ids = list.map(m => m.id);
-  return ['gemini-flash-latest'].find(x => ids.includes(x)) || ids.find(x => /flash/.test(x) && !/lite|preview|exp/.test(x)) || ids.find(x => /flash/.test(x)) || ids[0];
+  return ['gemini-flash-latest'].find(x => ids.includes(x)) || ids.find(x => /flash/.test(x) && !/lite|preview|exp|pro/.test(x)) || ids.find(x => /flash/.test(x)) || ids[0];
 }
 function geminiSetup(){
   const key = gGet(GK), model = gGet(GM);
@@ -442,7 +482,7 @@ function geminiSetup(){
       try {
         const list = await geminiModels(k); if (!list.length) throw new Error('nessun modello disponibile');
         const sel = sh.querySelector('#gm'); const chosen = sel && list.some(m => m.id === sel.value) ? sel.value : pickDefault(list);
-        gSet(GK, k); gSet(GM, chosen); SAMPLE = geminiSample(k, chosen); H.ai = true;
+        gSet(GK, k); gSet(GM, chosen); gSet(GL, JSON.stringify(list.map(m => m.id))); SAMPLE = geminiSample(k, chosen); H.ai = true;
         A.closeModal(); A.toast('Coach attivo'); A.render(); if (A.wkOpen()) A.drawWorkout();
         if (H.pending) { const f = H.pending; H.pending = null; setTimeout(f, 100); }
       } catch(e) { ok.disabled = false; ok.textContent = 'Verifica e salva'; A.toast('Chiave non valida o rete assente'); }

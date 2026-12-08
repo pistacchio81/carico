@@ -1,7 +1,7 @@
 {
 // ============ STATO ============
 const KEY = 'carico.v1';
-const VERSION = '1.8 · 8 dicembre';
+const VERSION = '1.9 · 8 dicembre';
 const DEF = {v:1, profile:null,
   settings:{inc:{bil:2.5,man:2,mac:5,cav:2.5,cor:2.5}, rest:{c:150,i:90}, deload:false, sound:true, vibe:true, theme:'auto'},
   plans:[], activePlan:null, nextDay:0, workouts:[], active:null, measures:[], custom:[], coachNotes:[], chat:[]};
