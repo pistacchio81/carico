@@ -13,7 +13,7 @@ function side(p){
   const rel = {hip:[0, 0]};
   rel.sh = add([0, 0], tdir(p.t), L.T);
   if (p.sy) rel.sh = [rel.sh[0], rel.sh[1] - p.sy];
-  rel.el = add(rel.sh, dir(p.ua), L.U); rel.ha = add(rel.el, dir(p.fa), L.F);
+  const al = p.al ?? 1; rel.el = add(rel.sh, dir(p.ua), L.U * al); rel.ha = add(rel.el, dir(p.fa), L.F * al);
   rel.kn = add([0, 0], dir(p.th), L.K); rel.an = add(rel.kn, dir(p.sh), L.S);
   const f = p.ft ?? 0; rel.toe = add(rel.an, [Math.cos(f * R), Math.sin(f * R)], L.FT);
   if (p.th2 != null) { rel.kn2 = add([0, 0], dir(p.th2), L.K); rel.an2 = add(rel.kn2, dir(p.sh2), L.S); const f2 = p.ft2 ?? 0; rel.toe2 = add(rel.an2, [Math.cos(f2 * R), Math.sin(f2 * R)], L.FT); }
@@ -37,18 +37,25 @@ function front(p){
     shY = shR[1];
   }
   shY -= p.sy || 0;
-  const hipY = (p.shY0 ?? shY + (p.sy || 0)) + 50 + ((p.root === 'hands') ? 0 : 0);
+  const hipY = p.hipY ?? (p.shY0 ?? shY + (p.sy || 0)) + 50;
   for (const s of [1, -1]) {
     const k = s > 0 ? 'R' : 'L';
     const sh = [cx + 20 * s, shY];
     const el = add(sh, mirror(dir(p.a), s), L.U), ha = add(el, mirror(dir(p.f), s), L.F);
     const hip = [cx + 10 * s, p.root === 'hands' ? shY + 50 : (p.seat ? 128 : hipY)];
     let kn, an;
-    if (p.seat) { kn = [hip[0] + Math.sin((p.l || 0) * R) * 30 * s, hip[1] + 8]; an = [kn[0] + Math.sin((p.l || 0) * R) * 6 * s, kn[1] + 44]; }
-    else { kn = add(hip, mirror(dir(p.l || 0), s), L.K); an = add(kn, mirror(dir((p.l || 0) + (p.lk || 0)), s), L.S); }
+    const lg = s > 0 && p.lR != null ? p.lR : (p.l || 0);
+    if (p.st != null) { // gambe con caviglie fisse a terra: ginocchia calcolate e piegate verso l'esterno
+      an = [cx + p.st * s, G - 2];
+      const dx = an[0] - hip[0], dy = an[1] - hip[1], d = Math.min(Math.hypot(dx, dy), L.K + L.S - .01), a = d / 2, h = Math.sqrt(Math.max(0, L.K * L.K - a * a));
+      const ux = dx / Math.hypot(dx, dy), uy = dy / Math.hypot(dx, dy);
+      kn = [hip[0] + ux * a + uy * h * s, hip[1] + uy * a - ux * h * s];
+    }
+    else if (p.seat) { kn = [hip[0] + Math.sin((p.l || 0) * R) * 30 * s, hip[1] + 8]; an = [kn[0] + Math.sin((p.l || 0) * R) * 6 * s, kn[1] + 44]; }
+    else { kn = add(hip, mirror(dir(lg), s), L.K); an = add(kn, mirror(dir(lg + (p.lk || 0)), s), L.S); }
     Object.assign(P, {['sh' + k]:sh, ['el' + k]:el, ['ha' + k]:ha, ['hip' + k]:hip, ['kn' + k]:kn, ['an' + k]:an});
   }
-  P.head = [cx, shY - 19];
+  P.head = [cx, p.headY ?? shY - 19];
   return P;
 }
 const fix = n => Math.round(n * 10) / 10;
@@ -187,13 +194,51 @@ T.highcurl = {v:'f', A:{...fstand, a:90, f:90}, B:{...fstand, a:90, f:205}, fore
 T.shrugbar = {v:'f', A:{...fstand, sy:0, shY0:62}, B:{...fstand, sy:9, shY0:62}, fore:barF};
 T.calfbar = {A:{...stand, root:['toe', 104, G - 14], ft:0, ua:-40, fa:175}, B:{...stand, root:['toe', 104, G - 14], ft:55, ua:-40, fa:175}, back:() => rect(88, G - 12, 34, 12), fore:P => hold('smith', P.ha)};
 
+// ---------- schemi corretti dopo la revisione ----------
+const incBench = P => pad(P.hip, add(P.sh, P.td, 14), -10) + bench(86, 132, 146);
+T.benchfly2 = {A:{root:['hip', 120, 132], t:-90, th:62, sh:0, ua:180, fa:180}, B:{root:['hip', 120, 132], t:-90, th:62, sh:0, ua:180, fa:186, al:.32}, back:benchB, fore:P => dumb(P.ha)};
+T.inclinefly = {A:{root:['hip', 112, 140], t:-58, th:85, sh:-5, ua:172, fa:172}, B:{root:['hip', 112, 140], t:-58, th:85, sh:-5, ua:172, fa:180, al:.32}, back:incBench, fore:P => dumb(P.ha)};
+T.decline = {A:{root:['hip', 118, 118], t:-108, th:55, sh:-30, ua:180, fa:180}, B:{root:['hip', 118, 118], t:-108, th:55, sh:-30, ua:8, fa:172}, back:P => pad(add(P.sh, P.td, 16), P.hip, 10) + seg([112, 130], [112, G], 4, EQC) + seg([60, 150], [60, G], 4, EQC) + circ(add(P.kn, [4, 8]), 6, EQC), fore:P => plate(P.ha)};
+T.inclpress = {A:{root:['hip', 78, 140], t:-14, th:90, sh:0, ua:30, fa:110}, B:{root:['hip', 78, 140], t:-14, th:90, sh:0, ua:128, fa:128}, back:P => pad(P.hip, add(P.sh, P.td, 14), -9) + rect(58, 146, 52, 8) + seg([84, 154], [84, G], 4, EQC), fore:P => handle(P.ha)};
+T.pushinc = {A:{root:['ha', 150, 140], t:52, ua:0, fa:0, th:-52, sh:-52, ft:60}, B:{root:['ha', 150, 140], t:72, ua:-125, fa:45, th:-72, sh:-72, ft:70}, back:() => bench(130, 190, 140)};
+T.pushdec = {A:{root:['ha', 150, G - 2], t:98, ua:0, fa:0, th:-98, sh:-98, ft:90}, B:{root:['ha', 150, G - 2], t:106, ua:-120, fa:45, th:-106, sh:-106, ft:90}, back:() => bench(2, 48, 150)};
+T.pullassist = {v:'f', A:{...T.pullup.A, l:2, lk:-80}, B:{...T.pullup.B, l:2, lk:-80}, back:() => seg([30, 24], [170, 24], 5, EQC), fore:P => rect(P.knL[0] - 12, P.knL[1] + 2, P.knR[0] - P.knL[0] + 24, 8)};
+T.pullband = {v:'f', A:{...T.pullup.A}, B:{...T.pullup.B}, back:() => seg([30, 24], [170, 24], 5, EQC), fore:P => `<path d="M100 24 L${fix(P.anR[0] - 4)} ${fix(P.anR[1] - 4)} L${fix(P.anR[0] + 6)} ${fix(P.anR[1] - 4)} Z" fill="none" stroke="${W}" stroke-width="2.4"/>`};
+T.tbar = {A:{...stand, root:['an', 96, G - 2], t:62, th:24, sh:-8}, B:{...stand, root:['an', 96, G - 2], t:62, th:24, sh:-8, ua:-58, fa:2}, fore:P => { const piv = [10, G - 2], d = [P.ha[0] - piv[0], P.ha[1] - piv[1]]; return seg(piv, add(P.ha, d, .05), 4, EQC) + circ(add(piv, d, .82), 12, W) + circ(add(piv, d, .82), 3.5, 'var(--dm-bg)'); }};
+T.invrow = {A:{root:['ha', 150, 83], t:65, ua:205, fa:205, th:-65, sh:-65, ft:-60}, B:{root:['ha', 150, 83], t:51, ua:256, fa:127, th:-51, sh:-51, ft:-50}, back:() => seg([150, 83], [150, G], 3, EQC) + circ([150, 83], 5, EQC)};
+T.highrow = {A:{root:['hip', 66, 168], t:14, th:82, sh:70, ua:112, fa:112}, B:{root:['hip', 66, 168], t:-4, th:82, sh:70, ua:-112, fa:90}, back:P => rect(48, 174, 40, 8) + seg([60, 182], [60, G], 4, EQC), fore:P => cable(P.ha, [188, 104]) + handle(P.ha)};
+T.pushpress = {A:{...stand, root:['an', 100, G - 2], t:4, th:22, sh:-22, ua:15, fa:175}, B:{...stand, root:['an', 100, G - 2], t:0, ua:176, fa:178}, fore:P => plate(P.ha)};
+T.latmac = {v:'f', A:{...fstand, seat:true, a:10, f:150}, B:{...fstand, seat:true, a:88, f:160}, back:() => rect(78, 50, 44, 82, 'var(--dm-eq)', 6), fore:P => ['L', 'R'].map(k => rect(P['el' + k][0] - 5, P['el' + k][1] - 8, 10, 16)).join('')};
+const bentF = {a:6, f:6, l:6, lk:-10, shY:100, hipY:112, headY:97};
+T.reardelt = {v:'f', A:{...bentF}, B:{...bentF, a:86, f:94}, fore:P => dumb(P.haL) + dumb(P.haR)};
+T.reardeltinc = {v:'f', A:{...bentF}, B:{...bentF, a:86, f:94}, back:() => rect(84, 92, 32, 60, 'var(--dm-eq)', 6) + seg([100, 152], [100, G], 4, EQC), fore:P => dumb(P.haL) + dumb(P.haR)};
+T.reardeltcable = {v:'f', A:{...fstand, a:24, f:-48}, B:{...fstand, a:88, f:94}, fore:P => cable(P.haL, [192, 64]) + cable(P.haR, [8, 64]) + handle(P.haL) + handle(P.haR)};
+T.flylow = {v:'f', A:{...fstand, a:34, f:38}, B:{...fstand, a:22, f:-130}, fore:P => ['L', 'R'].map(k => cable(P['ha' + k], [k === 'L' ? 8 : 192, G - 6]) + handle(P['ha' + k])).join('')};
+T.flyhigh = {v:'f', A:{...fstand, a:132, f:132}, B:{...fstand, a:22, f:-38}, fore:P => ['L', 'R'].map(k => cable(P['ha' + k], [k === 'L' ? 8 : 192, 14]) + handle(P['ha' + k])).join('')};
+T.conc = {A:{root:['hip', 70, 140], t:42, th:90, sh:0, ua:4, fa:4}, B:{root:['hip', 70, 140], t:42, th:90, sh:0, ua:4, fa:158}, back:() => rect(48, 146, 40, 8) + seg([68, 154], [68, G], 4, EQC), fore:P => dumb(P.ha)};
+T.preacher2 = {A:{...T.preacher.A}, B:{...T.preacher.B}, back:T.preacher.back, fore:(P, eq) => pad(P.sh, P.el, 7) + hold(eq, P.ha)};
+T.benchdip = {A:{root:['ha', 50, 140], t:6, ua:-22, fa:-18, th:72, sh:28}, B:{root:['ha', 50, 140], t:8, ua:-82, fa:30, th:88, sh:50}, back:() => bench(8, 56, 140)};
+T.dipassist = {A:{...T.dip.A, th:-2, sh:-75}, B:{...T.dip.B, th:-4, sh:-75}, back:T.dip.back, fore:P => rect(P.kn[0] - 14, P.kn[1] + 1, 26, 8)};
+T.trimac = {A:{root:['hip', 82, 140], t:-4, th:90, sh:0, ua:40, fa:170}, B:{root:['hip', 82, 140], t:-4, th:90, sh:0, ua:40, fa:44}, back:P => pad(P.hip, add(P.sh, P.td, 10), -9) + rect(62, 146, 44, 8) + seg([84, 154], [84, G], 4, EQC), fore:P => pad(P.sh, P.el, 7) + handle(P.ha)};
+T.legpress1 = {A:{...T.legpress.A, th2:110, sh2:30}, B:{...T.legpress.B, th2:110, sh2:30}, back:T.legpress.back, fore:T.legpress.fore};
+T.hlegpress = {A:{root:['hip', 62, 150], t:-22, th:150, sh:52, ua:25, fa:40, ft:-80}, B:{root:['hip', 62, 150], t:-22, th:94, sh:92, ua:25, fa:40, ft:-80}, back:P => pad(P.hip, add(P.sh, P.td, 14), -9) + rect(46, 156, 44, 8) + seg([66, 164], [66, G], 4, EQC), fore:P => seg(add(P.an, [4, -22]), add(P.an, [4, 16]), 6, EQC)};
+T.calfpress = {A:{root:['hip', 84, 148], t:-55, th:122, sh:122, ft:-100, ua:30, fa:30}, B:{root:['hip', 84, 148], t:-55, th:122, sh:122, ft:-40, ua:30, fa:30}, back:P => pad(P.hip, add(P.hip, tdir(-55), 60), -9) + seg([60, 160], [120, 160], 5, EQC), fore:P => { const d = dir(122), n = [-d[1], d[0]], c = add(P.toe, d, 3); return seg(add(c, n, -16), add(c, n, 16), 6, EQC); }};
+T.sumo = {v:'f', A:{a:2, f:2, st:40, hipY:148, shY:104, headY:88}, B:{a:2, f:2, st:40, hipY:112, shY:62}, fore:barF};
+T.cableabd = {v:'f', A:{...fstand, a:10, f:10, l:4, lR:4}, B:{...fstand, a:10, f:10, l:4, lR:36}, fore:P => cable(P.anR, [16, G - 4]) + circ(P.anR, 4, EQC)};
+T.cableadd = {v:'f', A:{...fstand, a:10, f:10, l:4, lR:30}, B:{...fstand, a:10, f:10, l:4, lR:-8}, fore:P => cable(P.anR, [192, G - 4]) + circ(P.anR, 4, EQC)};
+T.bandabd = {v:'f', A:{...fstand, seat:true, a:12, f:20, l:4}, B:{...fstand, seat:true, a:12, f:20, l:34}, back:() => rect(70, 128, 60, 10), fore:P => seg(add(P.knL, [0, -2]), add(P.knR, [0, -2]), 3, W)};
+T.crunchmac = {A:{root:['hip', 92, 140], t:0, th:90, sh:0, ua:30, fa:150}, B:{root:['hip', 92, 140], t:40, th:90, sh:0, ua:70, fa:190}, back:P => pad(P.hip, add(P.hip, tdir(0), 56), -9) + rect(72, 146, 46, 8) + seg([94, 154], [94, G], 4, EQC), fore:P => rect(P.ha[0] - 6, P.ha[1] - 4, 14, 8)};
+T.goodmorning = {A:{...stand, root:['an', 96, G - 2], th:4, sh:-3, ua:-40, fa:175}, B:{...stand, root:['an', 96, G - 2], t:72, th:18, sh:-6, ua:32, fa:247}, fore:P => { const n = [-Math.cos(Math.atan2(P.td[0], -P.td[1])), -Math.sin(Math.atan2(P.td[0], -P.td[1]))]; return plate(add(P.sh, n, 8)); }};
+T.calf = {A:{...stand, root:['toe', 104, G - 14], ft:0}, B:{...stand, root:['toe', 104, G - 14], ft:62}, back:() => rect(88, G - 12, 34, 12), fore:(P, eq) => eq ? hold(eq, P.ha) : ''};
+T.calfm = {A:{...stand, root:['toe', 104, G - 14], ft:0, ua:-30, fa:170}, B:{...stand, root:['toe', 104, G - 14], ft:62, ua:-30, fa:170}, back:() => rect(88, G - 12, 34, 12), fore:P => rect(P.sh[0] - 14, P.sh[1] - 11, 24, 8)};
+
 const MAP = {
   panca_piana:['bench','bil'], panca_incl:['incline','bil'], panca_man:['bench','man'], panca_incl_man:['incline','man'], chest_press:['chestpress','mac'],
-  croci_man:['benchfly','man'], croci_cavi:['fly','cav'], pec_deck:['pecdeck','mac'], dip:['dip'], piegamenti:['pushup'],
+  croci_man:['benchfly2','man'], croci_cavi:['fly','cav'], pec_deck:['pecdeck','mac'], dip:['dip'], piegamenti:['pushup'],
   trazioni:['pullup'], lat_machine:['pulldownf','cav'], lat_presa_stretta:['pulldown','cav'], rematore_bil:['row','bil'], rematore_man:['row1','man'],
   pulley:['seatrow','cav'], rematore_mac:['chestrow','mac'], rematore_panca_incl:['chestrow','man'], pullover_cavo:['pullover','cav'],
   scrollate_man:['shrug','man'], military:['press','bil'], lento_man:['seatpress','man'], shoulder_press_mac:['seatpress','mac'],
-  alzate_lat:['latraise','man'], alzate_lat_cavo:['latraise','cav'], alzate_post:['latraise','man'], face_pull:['facepull','cav'], reverse_pec:['revfly','mac'],
+  alzate_lat:['latraise','man'], alzate_lat_cavo:['latraise','cav'], alzate_post:['reardelt','man'], face_pull:['facepull','cav'], reverse_pec:['revfly','mac'],
   curl_bil:['curl','bil'], curl_man:['curl','man'], hammer:['curl','man'], curl_panca_incl:['inclinecurl','man'], curl_cavo:['curl','cav'], curl_scott:['preacher','bil'],
   pushdown:['pushdown','cav'], estensioni_sopra:['ohext','cav'], french:['skull','bil'], estensioni_man:['ohextseat','man'], panca_stretta:['bench','bil'],
   squat:['squat','bil'], front_squat:['frontsquat','bil'], leg_press:['legpress','mac'], hack_squat:['hack','mac'], goblet:['goblet','man'],
@@ -201,19 +246,19 @@ const MAP = {
   leg_curl_sdraiato:['lyingcurl','mac'], leg_curl_seduto:['seatcurl','mac'], hip_thrust:['hipthrust','bil'], hip_thrust_man:['hipthrust','man'],
   abductor:['abd','mac'], adductor:['add','mac'], iperestensioni:['hyper'], calf_piedi:['calfm','mac'], calf_seduto:['calfseat','mac'], calf_man:['calf','man'],
   crunch_cavo:['cablecrunch','cav'], leg_raise:['legraise'], ab_wheel:['abwheel'], crunch:['crunch'], wrist_curl:['wristcurl','man'],
-  panca_decl:['bench','bil'], panca_smith:['bench','smith'], panca_incl_smith:['incline','smith'], panca_man_neutra:['bench','man'], croci_incl_man:['benchfly','man'], croci_cavi_basso:['fly','cav'], croci_cavi_alto:['fly','cav'],
-  chest_press_incl:['chestpress','mac'], piegamenti_incl:['pushup'], piegamenti_decl:['pushup'], piegamenti_diamante:['pushup'], pullover_man:['pulloverlying','man'], spinte_elastico:['standpress','band'],
-  trazioni_supine:['pullup'], trazioni_neutre:['pullup'], trazioni_assistite:['pullup'], trazioni_elastico:['pullup'], lat_supina:['pulldownf','cav'], lat_braccio:['pulldown','cav'],
-  rematore_tbar:['row','bil'], rematore_pendlay:['row','bil'], rematore_supino:['row','bil'], rematore_cavo_braccio:['seatrow','cav'], rematore_inverso:['invrow'], rematore_kb:['row1','kb'], rematore_elastico:['seatrow','band'], rematore_alto_cavo:['seatrow','cav'],
-  scrollate_bil:['shrugbar','bil'], tirate_mento:['uprow','bil'], tirate_cavo:['uprow','cav'], arnold:['seatpress','man'], lento_man_piedi:['press','man'], lento_smith:['seatpress','smith'], push_press:['press','bil'], landmine_press:['landpress'],
-  alzate_frontali:['frontraise','man'], alzate_frontali_cavo:['frontraise','cav'], alzate_lat_macchina:['latraise','mac'], alzate_lat_elastico:['latraise','band'], alzate_post_cavo:['latraise','cav'], alzate_post_panca:['latraise','man'], face_pull_elastico:['facepull','band'], lento_kb:['press','kb'],
-  curl_ez:['curl','bil'], curl_concentrato:['conc','man'], curl_scott_man:['preacher','bil'], curl_scott_mac:['preacher','bil'], curl_spider:['spider','man'], curl_martello_cavo:['curl','cav'], curl_inverso:['curl','bil'], curl_elastico:['curl','band'], curl_bayesian:['curl','cav'], curl_cavo_alto:['highcurl','cav'],
-  pushdown_corda:['pushdown','cav'], pushdown_inverso:['pushdown','cav'], pushdown_braccio:['pushdown','cav'], kickback_man:['kickback','man'], kickback_cavo:['kickback','cav'], french_man:['skull','man'], dip_panca:['benchdip'], estensioni_ez_seduto:['ohextseat','bil'], tricipiti_macchina:['pushdown','mac'], pushdown_elastico:['pushdown','band'], dip_assistiti:['dip'],
+  panca_decl:['decline','bil'], panca_smith:['bench','smith'], panca_incl_smith:['incline','smith'], panca_man_neutra:['bench','man'], croci_incl_man:['inclinefly','man'], croci_cavi_basso:['flylow','cav'], croci_cavi_alto:['flyhigh','cav'],
+  chest_press_incl:['inclpress','mac'], piegamenti_incl:['pushinc'], piegamenti_decl:['pushdec'], piegamenti_diamante:['pushup'], pullover_man:['pulloverlying','man'], spinte_elastico:['standpress','band'],
+  trazioni_supine:['pullup'], trazioni_neutre:['pullup'], trazioni_assistite:['pullassist'], trazioni_elastico:['pullband'], lat_supina:['pulldownf','cav'], lat_braccio:['pulldown','cav'],
+  rematore_tbar:['tbar','bil'], rematore_pendlay:['row','bil'], rematore_supino:['row','bil'], rematore_cavo_braccio:['seatrow','cav'], rematore_inverso:['invrow'], rematore_kb:['row1','kb'], rematore_elastico:['seatrow','band'], rematore_alto_cavo:['highrow','cav'],
+  scrollate_bil:['shrugbar','bil'], tirate_mento:['uprow','bil'], tirate_cavo:['uprow','cav'], arnold:['seatpress','man'], lento_man_piedi:['press','man'], lento_smith:['seatpress','smith'], push_press:['pushpress','bil'], landmine_press:['landpress'],
+  alzate_frontali:['frontraise','man'], alzate_frontali_cavo:['frontraise','cav'], alzate_lat_macchina:['latmac','mac'], alzate_lat_elastico:['latraise','band'], alzate_post_cavo:['reardeltcable','cav'], alzate_post_panca:['reardeltinc','man'], face_pull_elastico:['facepull','band'], lento_kb:['press','kb'],
+  curl_ez:['curl','bil'], curl_concentrato:['conc','man'], curl_scott_man:['preacher2','man'], curl_scott_mac:['preacher2','mac'], curl_spider:['spider','man'], curl_martello_cavo:['curl','cav'], curl_inverso:['curl','bil'], curl_elastico:['curl','band'], curl_bayesian:['curl','cav'], curl_cavo_alto:['highcurl','cav'],
+  pushdown_corda:['pushdown','cav'], pushdown_inverso:['pushdown','cav'], pushdown_braccio:['pushdown','cav'], kickback_man:['kickback','man'], kickback_cavo:['kickback','cav'], french_man:['skull','man'], dip_panca:['benchdip'], estensioni_ez_seduto:['ohextseat','bil'], tricipiti_macchina:['trimac','mac'], pushdown_elastico:['pushdown','band'], dip_assistiti:['dipassist'],
   squat_smith:['squat','smith'], squat_box:['squat','bil'], squat_man:['squathang','man'], squat_kb:['goblet','kb'], squat_corpo:['airsquat'], split_squat:['lunge','man'], affondi_indietro:['lunge','man'], affondi_bil:['lungebar','bil'], step_up:['stepup','man'], step_up_corpo:['stepup'], affondi_corpo:['lunge'],
-  leg_press_unilaterale:['legpress','mac'], leg_press_orizzontale:['legpress','mac'], leg_ext_unilaterale:['legext','mac'],
-  stacco_sumo:['deadlift','bil'], stacco_trap:['deadlift','bil'], stacco_gambe_tese:['rdl','bil'], rdl_unilaterale:['rdl1','man'], good_morning:['goodmorning','bil'], rdl_kb:['rdl','kb'], kb_swing:['swing','kb'], pull_through:['pullthrough','cav'],
-  hip_thrust_smith:['hipthrust','smith'], hip_thrust_mac:['hipthrust','mac'], ponte_glutei:['bridge'], ponte_glutei_bil:['bridge','bil'], calcio_cavo:['gkick','cav'], abduzioni_elastico:['abd','mac'], abduzioni_cavo:['abd','mac'], adduzioni_cavo:['add','mac'], nordic:['nordic'], leg_curl_piedi:['standcurl','mac'], iperestensioni_45:['hyper'],
-  calf_leg_press:['calf'], calf_smith:['calfbar','smith'], calf_corpo:['calf'], crunch_inverso:['revcrunch'], ginocchia_petto_sbarra:['kneeraise'], crunch_macchina:['crunchmac','mac'], sit_up:['situp'], leg_raise_panca:['lyingraise'],
+  leg_press_unilaterale:['legpress1','mac'], leg_press_orizzontale:['hlegpress','mac'], leg_ext_unilaterale:['legext','mac'],
+  stacco_sumo:['sumo','bil'], stacco_trap:['deadlift','bil'], stacco_gambe_tese:['rdl','bil'], rdl_unilaterale:['rdl1','man'], good_morning:['goodmorning','bil'], rdl_kb:['rdl','kb'], kb_swing:['swing','kb'], pull_through:['pullthrough','cav'],
+  hip_thrust_smith:['hipthrust','smith'], hip_thrust_mac:['hipthrust','mac'], ponte_glutei:['bridge'], ponte_glutei_bil:['bridge','bil'], calcio_cavo:['gkick','cav'], abduzioni_elastico:['bandabd','band'], abduzioni_cavo:['cableabd','cav'], adduzioni_cavo:['cableadd','cav'], nordic:['nordic'], leg_curl_piedi:['standcurl','mac'], iperestensioni_45:['hyper'],
+  calf_leg_press:['calfpress','mac'], calf_smith:['calfbar','smith'], calf_corpo:['calf'], crunch_inverso:['revcrunch'], ginocchia_petto_sbarra:['kneeraise'], crunch_macchina:['crunchmac','mac'], sit_up:['situp'], leg_raise_panca:['lyingraise'],
   wrist_curl_inverso:['wristcurl','man'], thruster:['thruster','man'], y_raise:['yraise','man']
 };
 

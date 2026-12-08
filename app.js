@@ -1,7 +1,7 @@
 {
 // ============ STATO ============
 const KEY = 'carico.v1';
-const VERSION = '2.2 · 8 dicembre';
+const VERSION = '2.3 · 8 dicembre';
 const DEF = {v:1, profile:null,
   settings:{inc:{bil:2.5,man:2,mac:5,cav:2.5,cor:2.5,kb:4}, rest:{c:150,i:90}, deload:false, sound:true, vibe:true, theme:'auto'},
   plans:[], activePlan:null, nextDay:0, workouts:[], active:null, measures:[], custom:[], coachNotes:[], chat:[], gear:null, excluded:[]};
@@ -781,6 +781,7 @@ function exInfo(id){
   openModal(shh(e.n) + (window.DEMO?.has(id) ? `<div class="demo" id="xdemo"></div><p class="democap">Animazione dimostrativa del movimento</p>` : '') + `<div style="margin:-4px 0 12px">${e.m.map(m => `<span class="tag" style="background:var(--acc);color:#fff">${esc(m)}</span>`).join('')}${e.s.map(m => `<span class="tag">${esc(m)}</span>`).join('')}<span class="tag">${esc(EQ[e.eq])}</span><span class="tag">${e.t === 'c' ? 'multiarticolare' : 'monoarticolare'}</span></div>
   ${e.x.length ? `<h3 style="font-size:22px;margin-bottom:6px">Esecuzione</h3><ol class="steps">${e.x.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
   ${e.e.length ? `<h3 style="font-size:22px;margin:12px 0 6px">Errori comuni</h3><ul class="steps">${e.e.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+  ${e.c ? `<div class="card" style="margin:14px 0 0;padding:12px 14px;border-left:4px solid var(--blue)"><b style="color:var(--blue)">Consiglio</b><p style="margin:4px 0 0">${esc(e.c)}</p></div>` : ''}
   <div class="card" style="margin:14px 0 0;padding:12px 14px"><div class="sub" style="margin-bottom:6px">Serve: ${(e.req || []).length ? e.req.map(r => `<span class="tag"${S.gear && !S.gear.includes(r) ? ' style="color:var(--acc)"' : ''}>${esc(GEARN[r] || r)}</span>`).join('') : '<span class="tag">niente, corpo libero</span>'}</div>
   <label class="row" style="flex-wrap:nowrap"><span style="flex:1"><b>Posso fare questo esercizio</b>${missing(id).length ? `<br><small class="sub" style="color:var(--acc)">Manca: ${esc(missing(id).map(r => GEARN[r] || r).join(', '))}</small>` : ''}</span><input type="checkbox" id="xcan" ${(S.excluded || []).includes(id) ? '' : 'checked'} style="width:26px;height:26px"></label></div>
   <a class="btn blk" href="${yt}" target="_blank" rel="noopener" style="margin:14px 0;text-decoration:none;color:var(--ink)">Guarda i video su YouTube</a>
