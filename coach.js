@@ -215,18 +215,19 @@ COME LAVORI
 
 OGGI: ${A.dstr()}
 PROFILO: obiettivo ${p.goal || '?'}, esperienza ${p.level || '?'}, ${p.days || '?'} giorni/settimana, sedute da ${p.minutes || '?'} min, attrezzatura ${p.equip || '?'}, peso ${p.bw || '?'} kg${p.prio?.length ? ', priorità ' + p.prio.join(', ') : ''}${p.extra ? '. Note: ' + p.extra : ''}.${p.style === 'antagonisti' ? '\nSTILE PREFERITO: è un grande appassionato di allenamento a muscoli antagonisti. Organizza i piani in superserie agonista/antagonista (petto–dorsali, bicipiti–tricipiti, quadricipiti–femorali, spalle anteriori–posteriori…): marca il primo esercizio di ogni coppia con superserie_con_successivo=true e dagli recupero_s 0–20; il secondo ha il recupero completo (90–150 s). Le due serie di una coppia hanno lo stesso numero di serie.' : ''}
+ATTREZZATURA: ${A.gearSummary()}. Proponi SOLO esercizi presenti nella libreria qui sotto: contiene solo quelli che la persona può fare con la sua attrezzatura.
 NOTE SALVATE: ${(S.coachNotes || []).map(n => n.t).join(' | ') || 'nessuna'}
 ${planText(A.activePlan())}
 ${activeText()}
 ULTIMI ALLENAMENTI: ${recent}
-LIBRERIA ESERCIZI (id: nome · muscoli · attrezzo): ${A.allEx().map(e => `${e.id}: ${e.n} · ${e.m.join('/')} · ${EQN[e.eq]}`).join('; ')}
+LIBRERIA ESERCIZI (id: nome · muscoli · attrezzo): ${A.allEx().filter(e => A.available(e.id)).map(e => `${e.id}: ${e.n} · ${e.m.join('/')} · ${EQN[e.eq]}`).join('; ')}
 Hai già la libreria qui sopra: usa direttamente questi id senza chiamare leggi_libreria_esercizi, salvo che ti serva filtrare.`;
 }
 function e1max(sets){ return Math.max(0, ...sets.filter(s => s.w > 0).map(s => A.e1(s.w, s.r))); }
 const TOOLS = [
   {name:'leggi_libreria_esercizi', description:'Elenco degli esercizi disponibili con id, nome, muscoli principali e secondari, attrezzo, tipo (c=multiarticolare, i=monoarticolare). Filtra facoltativamente per muscolo.',
    inputSchema:{type:'object', properties:{muscolo:{type:'string', description:'uno tra: ' + MUSCLES.join(', ')}}},
-   execute({muscolo} = {}){ return A.allEx().filter(e => !muscolo || e.m.includes(muscolo) || e.s.includes(muscolo)).map(e => ({id:e.id, nome:e.n, m:e.m, s:e.s, attrezzo:EQN[e.eq], tipo:e.t})); }},
+   execute({muscolo} = {}){ return A.allEx().filter(e => A.available(e.id)).filter(e => !muscolo || e.m.includes(muscolo) || e.s.includes(muscolo)).map(e => ({id:e.id, nome:e.n, m:e.m, s:e.s, attrezzo:EQN[e.eq], tipo:e.t})); }},
   {name:'leggi_storico', description:'Storico allenamenti. Con esercizio_id restituisce le ultime sessioni di quell’esercizio (peso, reps, RIR per serie). Senza, le ultime sedute in sintesi.',
    inputSchema:{type:'object', properties:{esercizio_id:{type:'string'}, max_sessioni:{type:'number'}}},
    execute({esercizio_id, max_sessioni = 10} = {}){
@@ -252,7 +253,7 @@ const TOOLS = [
      const nuovi = {}; (d.nuovi_esercizi || []).forEach(n => nuovi[n.id] = n);
      const err = [];
      if (!d.giorni?.length) err.push('nessun giorno');
-     d.giorni?.forEach((g, gi) => { if (!g.esercizi?.length) err.push(`giorno ${gi + 1} vuoto`); g.esercizi?.forEach(x => { if (!A.EXM[x.id] && !nuovi[x.id]) err.push(`id sconosciuto: ${x.id}`); if (!(x.serie >= 1 && x.serie <= 10)) err.push(`serie non valide per ${x.id}`); if (!(x.rep_min >= 1 && x.rep_max >= x.rep_min && x.rep_max <= 50)) err.push(`ripetizioni non valide per ${x.id}`); }); });
+     d.giorni?.forEach((g, gi) => { if (!g.esercizi?.length) err.push(`giorno ${gi + 1} vuoto`); g.esercizi?.forEach(x => { if (!A.EXM[x.id] && !nuovi[x.id]) err.push(`id sconosciuto: ${x.id}`); else if (A.EXM[x.id] && !A.available(x.id)) err.push(`${x.id} non è disponibile per questa persona (${A.whyNot(x.id)}): scegline un altro dalla libreria`); if (!(x.serie >= 1 && x.serie <= 10)) err.push(`serie non valide per ${x.id}`); if (!(x.rep_min >= 1 && x.rep_max >= x.rep_min && x.rep_max <= 50)) err.push(`ripetizioni non valide per ${x.id}`); }); });
      if (err.length) throw new Error('Proposta non valida: ' + err.join('; ') + '. Correggi e riprova (usa leggi_libreria_esercizi per gli id).');
      const data = {nome:String(d.nome).slice(0, 60), sostituisci_attivo:!!d.sostituisci_attivo && !!A.activePlan(), motivazione:d.motivazione || '', nuovi_esercizi:d.nuovi_esercizi || [],
        giorni:d.giorni.map(g => ({nome:String(g.nome).slice(0, 40), esercizi:g.esercizi.map(x => ({id:x.id, nomeVis:A.EXM[x.id]?.n || nuovi[x.id].nome, serie:Math.round(x.serie), rep_min:Math.round(x.rep_min), rep_max:Math.round(x.rep_max), rir:Math.max(0, Math.min(5, Math.round(x.rir))), recupero_s:Math.max(x.superserie_con_successivo ? 0 : 30, Math.min(420, Math.round(x.recupero_s ?? (x.superserie_con_successivo ? 20 : A.EXM[x.id]?.t === 'i' ? 90 : 150)))), nota:x.nota || '', ss:!!x.superserie_con_successivo}))}))};
@@ -266,7 +267,7 @@ const TOOLS = [
      const a = A.S.active; if (!a) throw new Error('Nessun allenamento in corso: proponi invece una modifica al piano con proponi_piano.');
      const err = [], ops = (d.operazioni || []).map(o => {
        const nm = id => A.EXM[id]?.n || id;
-       if (o.tipo === 'sostituisci') { if (!a.items.some(i => i.ex === o.esercizio_id)) err.push(`${o.esercizio_id} non è nella seduta`); if (!A.EXM[o.nuovo_id]) err.push(`id sconosciuto: ${o.nuovo_id}`); return {...o, desc:`Sostituisci ${nm(o.esercizio_id)} con ${nm(o.nuovo_id)}`}; }
+       if (o.tipo === 'sostituisci') { if (!a.items.some(i => i.ex === o.esercizio_id)) err.push(`${o.esercizio_id} non è nella seduta`); if (!A.EXM[o.nuovo_id]) err.push(`id sconosciuto: ${o.nuovo_id}`); else if (!A.available(o.nuovo_id)) err.push(`${o.nuovo_id} non è disponibile (${A.whyNot(o.nuovo_id)})`); return {...o, desc:`Sostituisci ${nm(o.esercizio_id)} con ${nm(o.nuovo_id)}`}; }
        if (o.tipo === 'aggiungi') { if (!A.EXM[o.esercizio_id]) err.push(`id sconosciuto: ${o.esercizio_id}`); return {...o, desc:`Aggiungi ${nm(o.esercizio_id)}${o.serie ? ` (${o.serie}×${o.rep_min || 8}–${o.rep_max || 12})` : ''}`}; }
        if (o.tipo === 'rimuovi') { if (!a.items.some(i => i.ex === o.esercizio_id)) err.push(`${o.esercizio_id} non è nella seduta`); return {...o, desc:`Togli ${nm(o.esercizio_id)}`}; }
        if (!a.items.some(i => i.ex === o.esercizio_id)) err.push(`${o.esercizio_id} non è nella seduta`);

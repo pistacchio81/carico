@@ -1,10 +1,10 @@
 {
 // ============ STATO ============
 const KEY = 'carico.v1';
-const VERSION = '2.1 · 8 dicembre';
+const VERSION = '2.2 · 8 dicembre';
 const DEF = {v:1, profile:null,
-  settings:{inc:{bil:2.5,man:2,mac:5,cav:2.5,cor:2.5}, rest:{c:150,i:90}, deload:false, sound:true, vibe:true, theme:'auto'},
-  plans:[], activePlan:null, nextDay:0, workouts:[], active:null, measures:[], custom:[], coachNotes:[], chat:[]};
+  settings:{inc:{bil:2.5,man:2,mac:5,cav:2.5,cor:2.5,kb:4}, rest:{c:150,i:90}, deload:false, sound:true, vibe:true, theme:'auto'},
+  plans:[], activePlan:null, nextDay:0, workouts:[], active:null, measures:[], custom:[], coachNotes:[], chat:[], gear:null, excluded:[]};
 const H = {state(){}, putWorkout(){}, delWorkout(){}, putMeasure(){}, delMeasure(){}, replaceAll(){}, download:null, ai:false};
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
@@ -37,6 +37,11 @@ function buildEx(){ EXM = {}; for (const e of window.EXERCISES) EXM[e.id] = e; f
 buildEx();
 const exName = id => EXM[id]?.n || 'Esercizio rimosso';
 const allEx = () => [...window.EXERCISES, ...S.custom].sort((a,b) => a.n.localeCompare(b.n, 'it'));
+// attrezzatura: S.gear = null significa palestra completa
+const GEARN = {}; (window.GEAR || []).forEach(g => g.items.forEach(([k, l]) => GEARN[k] = l));
+const missing = id => { const e = EXM[id]; if (!e || !S.gear) return []; return (e.req || []).filter(r => !S.gear.includes(r)); };
+const available = id => !!EXM[id] && !(S.excluded || []).includes(id) && (EXM[id].custom || !missing(id).length);
+const whyNot = id => (S.excluded || []).includes(id) ? 'escluso da te' : missing(id).length ? 'manca: ' + missing(id).map(r => GEARN[r] || r).join(', ') : '';
 
 function applyTheme(){ const t = S.settings.theme; if (t==='auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; }
 applyTheme();
@@ -119,26 +124,26 @@ function recommend(exId, idx, plan, todaySets){
 
 // ============ GENERATORE PIANI ============
 const PAT = {
-  squat:['squat','hack_squat','leg_press','front_squat','goblet','bulgaro'],
-  legpress:['leg_press','hack_squat','bulgaro','goblet','affondi'],
-  lunge:['bulgaro','affondi'],
-  hinge:['rdl','stacco','rdl_man'],
-  hingeF:['stacco','rdl','rdl_man'],
-  quadiso:['leg_ext','goblet','affondi'],
-  curl_leg:['leg_curl_seduto','leg_curl_sdraiato','rdl_man'],
-  glute:['hip_thrust','hip_thrust_man','abductor'],
-  calf:['calf_piedi','calf_seduto','calf_man'],
-  hpush:['panca_piana','panca_man','chest_press','piegamenti'],
-  ipush:['panca_incl_man','panca_incl','chest_press','piegamenti'],
-  fly:['croci_cavi','pec_deck','croci_man'],
-  vpush:['military','lento_man','shoulder_press_mac'],
-  lat:['alzate_lat','alzate_lat_cavo'],
-  rear:['face_pull','reverse_pec','alzate_post'],
-  vpull:['lat_machine','trazioni','lat_presa_stretta'],
-  hpull:['pulley','rematore_bil','rematore_man','rematore_mac','rematore_panca_incl'],
-  bi:['curl_man','curl_bil','hammer','curl_panca_incl','curl_cavo'],
-  tri:['pushdown','estensioni_sopra','french','estensioni_man','dip'],
-  abs:['crunch_cavo','leg_raise','ab_wheel','crunch']
+  squat:['squat','hack_squat','leg_press','front_squat','squat_smith','goblet','squat_kb','squat_man','bulgaro','squat_box','squat_corpo'],
+  legpress:['leg_press','hack_squat','leg_press_orizzontale','bulgaro','step_up','goblet','squat_kb','split_squat','affondi','step_up_corpo','squat_corpo'],
+  lunge:['bulgaro','affondi','affondi_indietro','split_squat','step_up','affondi_bil','step_up_corpo','affondi_corpo'],
+  hinge:['rdl','stacco','rdl_man','stacco_gambe_tese','good_morning','rdl_kb','rdl_unilaterale','kb_swing','pull_through','ponte_glutei'],
+  hingeF:['stacco','stacco_trap','stacco_sumo','rdl','rdl_man','rdl_kb','kb_swing','rdl_unilaterale','ponte_glutei'],
+  quadiso:['leg_ext','leg_ext_unilaterale','goblet','squat_kb','split_squat','affondi','step_up_corpo','squat_corpo'],
+  curl_leg:['leg_curl_seduto','leg_curl_sdraiato','leg_curl_piedi','nordic','rdl_man','rdl_kb','rdl_unilaterale','ponte_glutei'],
+  glute:['hip_thrust','hip_thrust_mac','hip_thrust_smith','hip_thrust_man','ponte_glutei_bil','kb_swing','pull_through','calcio_cavo','abductor','abduzioni_cavo','abduzioni_elastico','ponte_glutei'],
+  calf:['calf_piedi','calf_seduto','calf_smith','calf_leg_press','calf_man','calf_corpo'],
+  hpush:['panca_piana','panca_man','chest_press','panca_smith','panca_man_neutra','panca_decl','dip','piegamenti_decl','spinte_elastico','piegamenti'],
+  ipush:['panca_incl_man','panca_incl','chest_press_incl','panca_incl_smith','chest_press','landmine_press','piegamenti_decl','piegamenti_incl','piegamenti'],
+  fly:['croci_cavi','pec_deck','croci_cavi_basso','croci_cavi_alto','croci_man','croci_incl_man','pullover_man'],
+  vpush:['military','lento_man','shoulder_press_mac','arnold','lento_man_piedi','lento_smith','push_press','landmine_press','lento_kb','piegamenti_decl'],
+  lat:['alzate_lat','alzate_lat_cavo','alzate_lat_macchina','tirate_cavo','tirate_mento','alzate_lat_elastico'],
+  rear:['face_pull','reverse_pec','alzate_post','alzate_post_cavo','alzate_post_panca','rematore_alto_cavo','y_raise','face_pull_elastico'],
+  vpull:['lat_machine','trazioni','lat_presa_stretta','trazioni_supine','trazioni_neutre','lat_supina','trazioni_assistite','lat_braccio','trazioni_elastico','pullover_cavo'],
+  hpull:['pulley','rematore_bil','rematore_man','rematore_mac','rematore_panca_incl','rematore_tbar','rematore_cavo_braccio','rematore_supino','rematore_pendlay','rematore_kb','rematore_inverso','rematore_elastico'],
+  bi:['curl_man','curl_bil','hammer','curl_panca_incl','curl_cavo','curl_ez','curl_scott','curl_bayesian','curl_spider','curl_concentrato','curl_martello_cavo','curl_scott_man','curl_scott_mac','curl_cavo_alto','curl_elastico'],
+  tri:['pushdown','estensioni_sopra','french','estensioni_man','dip','pushdown_corda','kickback_cavo','french_man','tricipiti_macchina','estensioni_ez_seduto','panca_stretta','kickback_man','dip_panca','piegamenti_diamante','pushdown_elastico'],
+  abs:['crunch_cavo','leg_raise','ab_wheel','crunch','crunch_macchina','ginocchia_petto_sbarra','leg_raise_panca','crunch_inverso','sit_up']
 };
 const TPL = {
   FA:{n:'Total body A', p:['squat','hpush','hpull','vpush','curl_leg','lat','bi','abs','rear','tri','calf']},
@@ -193,7 +198,7 @@ function mkItem(ex, pr, firstC){
   return {ex, sets, lo, hi, rir:Math.max(0, rir), rest:c ? S.settings.rest.c : S.settings.rest.i};
 }
 function generateAntagonist(pr){
-  const okEq = e => pr.equip === 'completa' || ['man','cor'].includes(EXM[e]?.eq);
+  const okEq = e => available(e);
   const seen = {};
   const days = AGSPLIT[pr.days].map(code => {
     const t = AGT[code]; seen[code] = (seen[code] || 0) + 1; const k = seen[code] - 1;
@@ -221,7 +226,7 @@ function generateAntagonist(pr){
 }
 function generatePlan(pr){
   if (pr.style === 'antagonisti') return generateAntagonist(pr);
-  const okEq = e => pr.equip === 'completa' || ['man','cor'].includes(EXM[e]?.eq);
+  const okEq = e => available(e);
   const seen = {};
   const days = SPLIT[pr.days].map((code, di) => {
     const t = TPL[code]; seen[code] = (seen[code] || 0) + 1; const k = seen[code] - 1;
@@ -345,8 +350,10 @@ const wSets = w => doneSets(w).length;
 const wVol = w => doneSets(w).reduce((a,s) => a + (s.w||0) * (s.r||0), 0);
 
 // ============ WIZARD ============
+let wizDraft = null;
 function wizard(){
-  const p = {style:'classico', ...(S.profile || {sex:'m', bw:'', level:'intermedio', goal:'ipertrofia', days:4, minutes:60, equip:'completa', prio:[]})};
+  const p = wizDraft || {style:'classico', ...(S.profile || {sex:'m', bw:'', level:'intermedio', goal:'ipertrofia', days:4, minutes:60, equip:'completa', prio:[]})};
+  wizDraft = p;
   const seg = (k, opts) => `<div class="seg" data-k="${k}">${opts.map(([v,l]) => `<button type="button" data-v="${v}" aria-pressed="${String(p[k])===String(v)}">${l}</button>`).join('')}</div>`;
   openModal(shh('Il tuo piano') + `<form id="wf">
   <label class="f"><span>Obiettivo</span>${seg('goal',[['ipertrofia','Massa muscolare'],['forza','Forza'],['generale','Forma generale']])}</label>
@@ -354,16 +361,18 @@ function wizard(){
   <label class="f"><span>Giorni a settimana</span>${seg('days',[[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'6']])}</label>
   <label class="f"><span>Durata della seduta</span>${seg('minutes',[[45,'45 min'],[60,'60 min'],[75,'75 min'],[90,'90 min']])}</label>
   <label class="f"><span>Stile di allenamento</span>${seg('style',[['classico','Classico'],['antagonisti','Superserie antagoniste']])}<small class="sub" style="display:block;margin-top:4px">Superserie: alterni una serie di un muscolo e una del suo antagonista (petto/schiena, bicipiti/tricipiti…), poi recuperi.</small></label>
-  <label class="f"><span>Dove ti alleni</span>${seg('equip',[['completa','Palestra attrezzata'],['casa','Casa: manubri, panca, sbarra']])}</label>
+  <div class="f"><span style="display:block;font-size:14px;font-weight:600;margin-bottom:6px">Attrezzatura</span><div class="row" style="flex-wrap:nowrap"><span class="sub" style="flex:1" id="wgear">${esc(gearSummary())}</span><button type="button" class="btn sm" id="wgearb">Scegli</button></div></div>
   <label class="f"><span>Muscoli su cui insistere (facoltativo)</span><div class="seg" data-multi="prio">${['petto','dorsali','spalle','bicipiti','tricipiti','quadricipiti','femorali','glutei','polpacci','addome'].map(m => `<button type="button" data-v="${m}" aria-pressed="${(p.prio||[]).includes(m)}">${m}</button>`).join('')}</div></label>
   <div class="grid2"><label class="f"><span>Sesso</span><select class="inp" name="sex"><option value="m"${p.sex==='m'?' selected':''}>Uomo</option><option value="f"${p.sex==='f'?' selected':''}>Donna</option><option value="x"${p.sex==='x'?' selected':''}>Preferisco non dirlo</option></select></label>
   <label class="f"><span>Peso corporeo (kg)</span><input class="inp" name="bw" inputmode="decimal" value="${esc(fnum(p.bw,1))}"></label></div>
   <label class="f"><span>Altro da sapere (facoltativo)</span><textarea class="inp" name="extra" rows="3" placeholder="Infortuni, esercizi che ami o vuoi evitare, macchine che hai, orari…">${esc(p.extra || '')}</textarea></label>
   ${H.ai ? '<button class="btn pri blk" type="submit" data-ai="1">Crea il piano con ' + (H.engine === 'gemini' ? 'il coach' : 'Claude') + '</button><button class="btn blk ghost" type="submit" data-ai="0" style="margin-top:8px">Genera subito senza coach</button>' : '<button class="btn pri blk" type="submit" data-ai="0">Genera il piano</button>'}</form>`, sh => {
     sh.querySelectorAll('.seg[data-k]').forEach(g => g.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); p[g.dataset.k] = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v; }));
+    sh.querySelector('#wgearb').onclick = () => { const f = sh.querySelector('#wf'); p.sex = f.sex.value; p.bw = pnum(f.bw.value); p.extra = f.extra.value; gearSheet(() => { const el = document.querySelector('#wgear'); if (el) el.textContent = gearSummary(); }, true); };
     sh.querySelector('[data-multi]').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); p.prio = [...sh.querySelectorAll('[data-multi] [aria-pressed=true]')].map(x => x.dataset.v); });
     sh.querySelector('#wf').onsubmit = e => {
       e.preventDefault(); const f = e.target;
+      wizDraft = null;
       p.sex = f.sex.value; p.bw = pnum(f.bw.value); p.extra = f.extra.value.trim();
       S.profile = {...p};
       if (e.submitter?.dataset.ai === '1' && H.ai) { save(); closeModal(); location.hash = 'coach'; setTimeout(() => H.planFromWizard(S.profile), 50); return; }
@@ -374,6 +383,41 @@ function wizard(){
   });
 }
 
+// ============ ATTREZZATURA ============
+function gearSummary(){
+  const n = allEx().filter(e => available(e.id)).length, tot = allEx().length;
+  if (!S.gear) return `Palestra completa · ${n} esercizi su ${tot}`;
+  const pre = Object.values(window.GEAR_PRESETS || {}).find(p => p.ids && p.ids.length === S.gear.length && p.ids.every(x => S.gear.includes(x)));
+  return `${pre ? pre.n : S.gear.length + ' attrezzi'} · ${n} esercizi su ${tot}`;
+}
+// stacked: se aperto sopra il questionario, alla chiusura lo riapre senza perdere le risposte
+let gearBack = null;
+function gearSheet(onDone, stacked){
+  let sel = S.gear ? new Set(S.gear) : new Set(Object.keys(GEARN));
+  const wizHTML = stacked ? document.querySelector('#sheet').innerHTML : null, wizState = stacked ? captureWizard() : null;
+  const count = () => allEx().filter(e => !(S.excluded || []).includes(e.id) && (e.custom || (e.req || []).every(r => sel.has(r)))).length;
+  const draw = () => {
+    openModal(shh('La mia attrezzatura') + `<p class="sub" style="margin-top:-6px">Seleziona cosa hai a disposizione: piano, coach e libreria useranno solo gli esercizi che puoi fare.</p>
+    <div class="chips" style="margin-bottom:12px">${Object.entries(window.GEAR_PRESETS).map(([k, p]) => `<button class="chip" data-pre="${k}">${esc(p.n)}</button>`).join('')}</div>
+    ${window.GEAR.map(g => `<h3 style="font-size:20px;margin:10px 0 6px">${esc(g.g)}</h3><div class="gearg">${g.items.map(([k, l]) => `<label class="gear"><input type="checkbox" data-g="${k}" ${sel.has(k) ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div>`).join('')}
+    <div class="row" style="position:sticky;bottom:0;background:var(--bg);padding:12px 0 4px;margin-top:10px"><b id="gcount" style="flex:1">${count()} esercizi disponibili</b><button class="btn pri" id="gok">Salva</button></div>`, sh => {
+      sh.querySelectorAll('[data-g]').forEach(c => c.onchange = () => { c.checked ? sel.add(c.dataset.g) : sel.delete(c.dataset.g); sh.querySelector('#gcount').textContent = count() + ' esercizi disponibili'; });
+      sh.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const ids = window.GEAR_PRESETS[b.dataset.pre].ids; sel = new Set(ids || Object.keys(GEARN)); draw(); });
+      sh.querySelector('#gok').onclick = () => {
+        const all = Object.keys(GEARN).every(k => sel.has(k));
+        S.gear = all ? null : [...sel]; if (S.profile) S.profile.equip = all ? 'completa' : 'personalizzata'; save();
+        toast('Attrezzatura salvata: ' + count() + ' esercizi disponibili');
+        if (stacked) { restoreWizard(wizState); } else closeModal();
+        onDone && onDone(); if (!stacked) render();
+      };
+    }, stacked ? () => {} : null);
+  };
+  draw();
+}
+let wizSnap = null;
+function captureWizard(){ return wizSnap; }
+function restoreWizard(){ wizard(); }
+
 // ============ PIANO ============
 function vPiano(){
   const v = $('#view'); const pl = activePlan();
@@ -383,7 +427,7 @@ function vPiano(){
     h += `<div class="row" style="margin-bottom:12px"><div style="flex:1"><h2 class="h2" style="margin:0">${esc(pl.name)}</h2><div class="sub">${pl.days.length} giorni · creato il ${fdate(pl.created,{day:'numeric',month:'long',year:'numeric'})}</div></div><button class="ib" id="plMenu" aria-label="Opzioni piano">${IDOTS}</button></div>`;
     pl.days.forEach((d, di) => {
       h += `<div class="card"><div class="row"><h3 style="flex:1;font-size:24px">${esc(d.name)}${d.items.length ? ` <span class="sub" style="font-family:Barlow,sans-serif;font-size:14px;font-weight:600">≈ ${estMin(d.items)} min</span>` : ''}</h3><button class="ib" data-dmenu="${di}" aria-label="Opzioni giorno">${IDOTS}</button></div>
-      <ul class="list">${(ssI => d.items.map((it, ii) => `<li class="li${ssI[ii] ? ' ssli' + (ssI[ii].last ? ' sslast' : '') : ''}" data-item="${di}:${ii}" role="button" tabindex="0" style="cursor:pointer">${window.DEMO?.has(it.ex) ? `<span class="thumb" data-demo="${it.ex}" data-xi="${it.ex}" role="button" tabindex="0" aria-label="Guarda come si fa"></span>` : ''}<div class="tx"><b>${ssTag(ssI[ii])}${esc(exName(it.ex))}</b><small>${esc(it.note || EXM[it.ex]?.m.join(', ') || '')}</small></div><span class="num" style="font-size:20px">${it.sets} × ${it.lo}–${it.hi}</span><span class="tag">RIR ${it.rir}</span></li>`).join(''))(ssInfo(d.items)) || '<li class="li sub">Vuoto</li>'}</ul>
+      <ul class="list">${(ssI => d.items.map((it, ii) => `<li class="li${ssI[ii] ? ' ssli' + (ssI[ii].last ? ' sslast' : '') : ''}" data-item="${di}:${ii}" role="button" tabindex="0" style="cursor:pointer">${window.DEMO?.has(it.ex) ? `<span class="thumb" data-demo="${it.ex}" data-xi="${it.ex}" role="button" tabindex="0" aria-label="Guarda come si fa"></span>` : ''}<div class="tx"><b>${ssTag(ssI[ii])}${esc(exName(it.ex))}</b><small>${!available(it.ex) ? `<span style="color:var(--acc)">Non disponibile (${esc(whyNot(it.ex))}): tocca per sostituire</span>` : esc(it.note || EXM[it.ex]?.m.join(', ') || '')}</small></div><span class="num" style="font-size:20px">${it.sets} × ${it.lo}–${it.hi}</span><span class="tag">RIR ${it.rir}</span></li>`).join(''))(ssInfo(d.items)) || '<li class="li sub">Vuoto</li>'}</ul>
       <button class="btn sm ghost" data-add="${di}" style="margin-top:6px">+ Aggiungi esercizio</button></div>`;
     });
     h += `<button class="btn blk" id="addDay">+ Aggiungi giorno</button>`;
@@ -437,16 +481,18 @@ function editItem(day, ii){
 }
 
 // ============ SCELTA ESERCIZIO ============
+let onlyAvail = true;
 function exListHTML(q, mus){
   const ql = q.trim().toLowerCase();
-  const l = allEx().filter(e => (!mus || e.m.includes(mus) || e.s.includes(mus)) && (!ql || e.n.toLowerCase().includes(ql)));
-  return l.map(e => `<li class="li" data-ex="${e.id}" role="button" tabindex="0" style="cursor:pointer">${window.DEMO?.has(e.id) ? `<span class="thumb">${DEMO.still(e.id)}</span>` : ''}<div class="tx"><b>${esc(e.n)}</b><small>${esc(e.m.join(', '))} · ${esc(EQ[e.eq] || '')}</small></div></li>`).join('') || '<li class="empty">Nessun esercizio trovato.</li>';
+  const l = allEx().filter(e => (!mus || e.m.includes(mus) || e.s.includes(mus)) && (!ql || e.n.toLowerCase().includes(ql)) && (!onlyAvail || available(e.id)));
+  return l.map(e => { const no = whyNot(e.id); return `<li class="li${no ? ' unav' : ''}" data-ex="${e.id}" role="button" tabindex="0" style="cursor:pointer">${window.DEMO?.has(e.id) ? `<span class="thumb">${DEMO.still(e.id)}</span>` : ''}<div class="tx"><b>${esc(e.n)}</b><small>${esc(e.m.join(', '))} · ${esc(EQ[e.eq] || '')}${no ? ` · <span style="color:var(--acc)">${esc(no)}</span>` : ''}</small></div></li>`; }).join('') || `<li class="empty">Nessun esercizio trovato${onlyAvail ? ' tra quelli disponibili' : ''}.</li>`;
 }
-function filterBar(){ return `<input class="inp" id="q" placeholder="Cerca esercizio" autocomplete="off" style="margin-bottom:10px"><div class="chips" id="mf" style="margin-bottom:6px"><button class="chip" data-m="" aria-pressed="true">Tutti</button>${MUSCLES.map(m => `<button class="chip" data-m="${m}" aria-pressed="false">${m}</button>`).join('')}</div>`; }
+function filterBar(){ return `<input class="inp" id="q" placeholder="Cerca esercizio" autocomplete="off" style="margin-bottom:10px"><label class="row sub" style="flex-wrap:nowrap;margin:-2px 0 8px;font-size:14px"><input type="checkbox" id="oav" ${onlyAvail ? 'checked' : ''} style="width:20px;height:20px"> Solo esercizi che posso fare</label><div class="chips" id="mf" style="margin-bottom:6px"><button class="chip" data-m="" aria-pressed="true">Tutti</button>${MUSCLES.map(m => `<button class="chip" data-m="${m}" aria-pressed="false">${m}</button>`).join('')}</div>`; }
 function bindFilter(root, listEl, onPick){
   let mus = '';
   const draw = () => { listEl.innerHTML = exListHTML(root.querySelector('#q').value, mus); listEl.querySelectorAll('[data-ex]').forEach(li => { li.onclick = () => onPick(li.dataset.ex); li.onkeydown = e => { if (e.key === 'Enter') onPick(li.dataset.ex); }; }); };
   root.querySelector('#q').oninput = draw;
+  root.querySelector('#oav').onchange = e => { onlyAvail = e.target.checked; draw(); };
   root.querySelector('#mf').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; mus = b.dataset.m; root.querySelectorAll('#mf .chip').forEach(c => c.setAttribute('aria-pressed', c === b)); draw(); };
   draw();
 }
@@ -721,8 +767,9 @@ function vProgressi(){
 // ============ ESERCIZI ============
 function vEsercizi(){
   const v = $('#view');
-  v.innerHTML = `<div class="row"><h1 class="ttl" style="flex:1">Esercizi</h1><button class="btn sm" id="newEx">+ Personalizzato</button></div>` + filterBar() + `<div class="card" style="padding-top:4px;padding-bottom:4px"><ul class="list" id="el"></ul></div>`;
+  v.innerHTML = `<div class="row"><h1 class="ttl" style="flex:1">Esercizi</h1><button class="btn sm" id="newEx">+ Personalizzato</button></div><div class="card row" style="flex-wrap:nowrap;padding:10px 14px"><div style="flex:1"><b>La mia attrezzatura</b><div class="sub">${esc(gearSummary())}</div></div><button class="btn sm" id="gearB">Modifica</button></div>` + filterBar() + `<div class="card" style="padding-top:4px;padding-bottom:4px"><ul class="list" id="el"></ul></div>`;
   bindFilter(v, $('#el'), exInfo);
+  $('#gearB').onclick = () => gearSheet();
   $('#newEx').onclick = () => openModal(shh('Nuovo esercizio') + `<form id="nf"><label class="f"><span>Nome</span><input class="inp" name="n" required></label><div class="grid2"><label class="f"><span>Muscolo principale</span><select class="inp" name="m">${MUSCLES.map(m => `<option>${m}</option>`).join('')}</select></label><label class="f"><span>Attrezzo</span><select class="inp" name="eq">${Object.entries(EQ).map(([k,l]) => `<option value="${k}">${l}</option>`).join('')}</select></label></div><label class="f"><span>Tipo</span><select class="inp" name="t"><option value="c">Multiarticolare</option><option value="i">Monoarticolare</option></select></label><label class="f"><span>Note sull’esecuzione (facoltative)</span><textarea class="inp" name="x" rows="3"></textarea></label><button class="btn pri blk">Crea</button></form>`, sh => {
     sh.querySelector('#nf').onsubmit = e => { e.preventDefault(); const f = e.target; const n = f.n.value.trim(); if (!n) return; S.custom.push({id:'c_' + uid(), n, v:n, eq:f.eq.value, t:f.t.value, m:[f.m.value], s:[], x:f.x.value.trim() ? f.x.value.trim().split('\n').filter(Boolean) : [], e:[], custom:true}); buildEx(); save(); closeModal(); render(); toast('Esercizio creato'); };
   });
@@ -734,11 +781,14 @@ function exInfo(id){
   openModal(shh(e.n) + (window.DEMO?.has(id) ? `<div class="demo" id="xdemo"></div><p class="democap">Animazione dimostrativa del movimento</p>` : '') + `<div style="margin:-4px 0 12px">${e.m.map(m => `<span class="tag" style="background:var(--acc);color:#fff">${esc(m)}</span>`).join('')}${e.s.map(m => `<span class="tag">${esc(m)}</span>`).join('')}<span class="tag">${esc(EQ[e.eq])}</span><span class="tag">${e.t === 'c' ? 'multiarticolare' : 'monoarticolare'}</span></div>
   ${e.x.length ? `<h3 style="font-size:22px;margin-bottom:6px">Esecuzione</h3><ol class="steps">${e.x.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
   ${e.e.length ? `<h3 style="font-size:22px;margin:12px 0 6px">Errori comuni</h3><ul class="steps">${e.e.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+  <div class="card" style="margin:14px 0 0;padding:12px 14px"><div class="sub" style="margin-bottom:6px">Serve: ${(e.req || []).length ? e.req.map(r => `<span class="tag"${S.gear && !S.gear.includes(r) ? ' style="color:var(--acc)"' : ''}>${esc(GEARN[r] || r)}</span>`).join('') : '<span class="tag">niente, corpo libero</span>'}</div>
+  <label class="row" style="flex-wrap:nowrap"><span style="flex:1"><b>Posso fare questo esercizio</b>${missing(id).length ? `<br><small class="sub" style="color:var(--acc)">Manca: ${esc(missing(id).map(r => GEARN[r] || r).join(', '))}</small>` : ''}</span><input type="checkbox" id="xcan" ${(S.excluded || []).includes(id) ? '' : 'checked'} style="width:26px;height:26px"></label></div>
   <a class="btn blk" href="${yt}" target="_blank" rel="noopener" style="margin:14px 0;text-decoration:none;color:var(--ink)">Guarda i video su YouTube</a>
   ${pts.length ? `<h3 style="font-size:22px;margin-bottom:6px">Il tuo massimale stimato</h3><div class="fig" id="xfig" style="height:180px"></div>` : ''}
   ${last ? `<p class="sub">Ultima volta, ${fdate(last.wk.date,{day:'numeric',month:'long'})}: ${last.sets.map(s => (s.w ? fnum(s.w,2) : 'cl') + '×' + s.r).join(', ')}</p>` : ''}
   ${H.ai ? '<button class="btn blk" id="xask" style="margin-bottom:10px">Chiedi al coach su questo esercizio</button>' : ''}${e.custom ? '<button class="btn dng blk" id="xdel">Elimina esercizio personalizzato</button>' : ''}`, sh => {
     if (sh.querySelector('#xdemo')) DEMO.mount(sh.querySelector('#xdemo'), id);
+    sh.querySelector('#xcan').onchange = ev => { S.excluded = (S.excluded || []).filter(x => x !== id); if (!ev.target.checked) S.excluded.push(id); save(); toast(ev.target.checked ? 'Esercizio di nuovo disponibile' : 'Non verrà più proposto'); if (cur === 'esercizi' || cur === 'piano') render(); };
     if (pts.length) lineChart(sh.querySelector('#xfig'), pts, 'kg');
     sh.querySelector('#xask')?.addEventListener('click', () => { closeModal(); H.askAbout(`Ho un dubbio su «${e.n}»: `); });
     sh.querySelector('#xdel')?.addEventListener('click', () => confirmBox('Eliminare "' + e.n + '"? Resterà nello storico come esercizio rimosso.', 'Elimina', () => { S.custom = S.custom.filter(x => x.id !== id); buildEx(); save(); render(); }));
@@ -764,6 +814,7 @@ $('#btnSettings').onclick = () => {
   <label class="f row" style="flex-wrap:nowrap"><span style="flex:1;margin:0"><b>Suono a fine recupero</b></span><input type="checkbox" id="ssn" ${st.sound?'checked':''} style="width:26px;height:26px"></label>
   <label class="f row" style="flex-wrap:nowrap"><span style="flex:1;margin:0"><b>Vibrazione</b></span><input type="checkbox" id="svb" ${st.vibe?'checked':''} style="width:26px;height:26px"></label>
   <button class="btn sm" id="snot" style="margin-bottom:14px">Attiva notifiche di fine recupero</button>
+  <button class="btn sm" id="sgear" style="margin-bottom:14px">La mia attrezzatura · ${esc(gearSummary())}</button>
   <h3 style="font-size:22px;margin-bottom:4px">Incrementi di peso</h3><p class="sub" style="margin:0 0 8px">Il salto minimo disponibile nella tua palestra, in kg.</p>
   <div class="grid2">${Object.keys(EQ).map(k => `<label class="f"><span>${EQ[k]}</span><input class="inp" data-inc="${k}" inputmode="decimal" value="${fnum(st.inc[k],2)}"></label>`).join('')}</div>
   <div class="grid2"><label class="f"><span>Recupero multiarticolari (s)</span><input class="inp" id="rc" inputmode="numeric" value="${st.rest.c}"></label><label class="f"><span>Recupero monoarticolari (s)</span><input class="inp" id="ri" inputmode="numeric" value="${st.rest.i}"></label></div>
@@ -777,6 +828,7 @@ $('#btnSettings').onclick = () => {
     let lv = p?.level || 'intermedio', th = st.theme;
     sh.querySelector('#slv').onclick = e => { const b = e.target.closest('button'); if (!b) return; lv = b.dataset.v; sh.querySelectorAll('#slv button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
     sh.querySelector('#sth').onclick = e => { const b = e.target.closest('button'); if (!b) return; th = b.dataset.v; sh.querySelectorAll('#sth button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+    sh.querySelector('#sgear').onclick = () => gearSheet();
     sh.querySelector('#snot').onclick = async () => { try { if (!('Notification' in window)) return toast('Notifiche non supportate'); const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Notifiche attive' : 'Permesso negato'); } catch(e) { toast('Notifiche non disponibili'); } };
     sh.querySelector('#sok').onclick = () => {
       st.deload = sh.querySelector('#sdl').checked; st.sound = sh.querySelector('#ssn').checked; st.vibe = sh.querySelector('#svb').checked; st.theme = th;
@@ -794,7 +846,7 @@ $('#btnSettings').onclick = () => {
 };
 
 // ============ AVVIO ============
-window.APP = {H, DEF, estMin, get S(){ return S; }, set S(v){ S = v; }, save, render, route, toast, openModal, closeModal, shh, confirmBox, buildEx, exName, get EXM(){ return EXM; }, allEx,
+window.APP = {H, DEF, estMin, available, whyNot, gearSummary, get S(){ return S; }, set S(v){ S = v; }, save, render, route, toast, openModal, closeModal, shh, confirmBox, buildEx, exName, get EXM(){ return EXM; }, allEx,
   recommend, lastSession, e1, wVol, wSets, weekKey, dstr, pdate, fdate, fnum, pnum, esc, uid, drawWorkout, activePlan, generatePlan, applyTheme,
   wkOpen: () => $('#wk').classList.contains('on'), get cur(){ return cur; }};
 if (window.COACH_INIT) window.COACH_INIT(window.APP);
