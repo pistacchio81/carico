@@ -1,0 +1,213 @@
+// Animazioni originali degli esercizi: figura stilizzata in SVG, generata dal codice.
+(() => {
+const G = 186; // linea del pavimento
+const L = {T:52, U:28, F:26, K:38, S:38, FT:12};
+const R = Math.PI / 180;
+const dir = a => [Math.sin(a * R), Math.cos(a * R)];       // 0 = giù, 90 = avanti, 180 = su
+const tdir = a => [Math.sin(a * R), -Math.cos(a * R)];     // busto: 0 = verticale, 90 = in avanti
+const add = (p, v, k = 1) => [p[0] + v[0] * k, p[1] + v[1] * k];
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ---------- vista laterale ----------
+function side(p){
+  const rel = {hip:[0, 0]};
+  rel.sh = add([0, 0], tdir(p.t), L.T);
+  if (p.sy) rel.sh = [rel.sh[0], rel.sh[1] - p.sy];
+  rel.el = add(rel.sh, dir(p.ua), L.U); rel.ha = add(rel.el, dir(p.fa), L.F);
+  rel.kn = add([0, 0], dir(p.th), L.K); rel.an = add(rel.kn, dir(p.sh), L.S);
+  const f = p.ft ?? 0; rel.toe = add(rel.an, [Math.cos(f * R), Math.sin(f * R)], L.FT);
+  if (p.th2 != null) { rel.kn2 = add([0, 0], dir(p.th2), L.K); rel.an2 = add(rel.kn2, dir(p.sh2), L.S); const f2 = p.ft2 ?? 0; rel.toe2 = add(rel.an2, [Math.cos(f2 * R), Math.sin(f2 * R)], L.FT); }
+  if (p.ua2 != null) { rel.el2 = add(rel.sh, dir(p.ua2), L.U); rel.ha2 = add(rel.el2, dir(p.fa2), L.F); }
+  const [rj, rx, ry] = p.root, o = [rx - rel[rj][0], ry - rel[rj][1]];
+  const P = {}; for (const k in rel) P[k] = [rel[k][0] + o[0], rel[k][1] + o[1]];
+  const td = tdir(p.t); P.head = add(P.sh, td, 17); P.neck = add(P.sh, td, 5);
+  P.grip = p.hd != null ? add(P.ha, dir(p.hd), 9) : P.ha;
+  P.td = td;
+  return P;
+}
+// ---------- vista frontale ----------
+function front(p){
+  const P = {}, cx = 100;
+  let shY = p.shY ?? 62;
+  const mirror = (v, s) => [v[0] * s, v[1]];
+  if (p.root === 'hands') {
+    const hx = p.hx ?? 34, hy = p.hy ?? 24;
+    const rU = dir(p.a), rF = dir(p.f);
+    const shR = [cx + hx - rF[0] * L.F - rU[0] * L.U, hy - rF[1] * L.F - rU[1] * L.U];
+    shY = shR[1];
+  }
+  shY -= p.sy || 0;
+  const hipY = (p.shY0 ?? shY + (p.sy || 0)) + 50 + ((p.root === 'hands') ? 0 : 0);
+  for (const s of [1, -1]) {
+    const k = s > 0 ? 'R' : 'L';
+    const sh = [cx + 20 * s, shY];
+    const el = add(sh, mirror(dir(p.a), s), L.U), ha = add(el, mirror(dir(p.f), s), L.F);
+    const hip = [cx + 10 * s, p.root === 'hands' ? shY + 50 : (p.seat ? 128 : hipY)];
+    let kn, an;
+    if (p.seat) { kn = [hip[0] + Math.sin((p.l || 0) * R) * 30 * s, hip[1] + 8]; an = [kn[0] + Math.sin((p.l || 0) * R) * 6 * s, kn[1] + 44]; }
+    else { kn = add(hip, mirror(dir(p.l || 0), s), L.K); an = add(kn, mirror(dir((p.l || 0) + (p.lk || 0)), s), L.S); }
+    Object.assign(P, {['sh' + k]:sh, ['el' + k]:el, ['ha' + k]:ha, ['hip' + k]:hip, ['kn' + k]:kn, ['an' + k]:an});
+  }
+  P.head = [cx, shY - 19];
+  return P;
+}
+const fix = n => Math.round(n * 10) / 10;
+const seg = (a, b, w, c = 'var(--dm-ink)', op = 1) => `<line x1="${fix(a[0])}" y1="${fix(a[1])}" x2="${fix(b[0])}" y2="${fix(b[1])}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"${op < 1 ? ` opacity="${op}"` : ''}/>`;
+const circ = (p, r, fill, extra = '') => `<circle cx="${fix(p[0])}" cy="${fix(p[1])}" r="${r}" fill="${fill}" ${extra}/>`;
+const rect = (x, y, w, h, fill = 'var(--dm-eq)', rx = 3) => `<rect x="${fix(x)}" y="${fix(y)}" width="${fix(w)}" height="${fix(h)}" rx="${rx}" fill="${fill}"/>`;
+const W = 'var(--dm-w)', EQC = 'var(--dm-eq)';
+
+// attrezzi
+const plate = p => circ(p, 12, W) + circ(p, 3.5, 'var(--dm-bg)');
+const dumb = p => rect(p[0] - 8, p[1] - 3, 16, 6, W, 2) + rect(p[0] - 9, p[1] - 6, 5, 12, W, 2) + rect(p[0] + 4, p[1] - 6, 5, 12, W, 2);
+const handle = p => rect(p[0] - 5, p[1] - 5, 10, 10, EQC, 3);
+const cable = (p, a) => seg(a, p, 1.6, EQC) + circ(a, 4, EQC);
+const hold = (eq, p) => eq === 'bil' ? plate(p) : eq === 'man' ? dumb(p) : eq === 'cav' || eq === 'mac' ? handle(p) : '';
+const bench = (x1, x2, y) => rect(x1, y, x2 - x1, 8, EQC) + seg([x1 + 8, y + 8], [x1 + 8, G], 3, EQC) + seg([x2 - 8, y + 8], [x2 - 8, G], 3, EQC);
+const pad = (a, b, off) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, n = [-dy / l * off, dx / l * off]; return seg(add(a, n), add(b, n), 7, EQC); };
+
+function drawSide(P, o){
+  let s = '';
+  const far = 0.35;
+  if (P.kn2) s += seg(P.hip, P.kn2, 8, undefined, far) + seg(P.kn2, P.an2, 8, undefined, far) + seg(P.an2, P.toe2, 6, undefined, far);
+  if (P.el2) s += seg(P.sh, P.el2, 7, undefined, far) + seg(P.el2, P.ha2, 7, undefined, far);
+  s += seg(P.hip, P.kn, 9) + seg(P.kn, P.an, 9) + seg(P.an, P.toe, 6);
+  s += seg(P.hip, P.sh, 12) + circ(P.head, 10, 'var(--dm-ink)');
+  s += seg(P.sh, P.el, 8) + seg(P.el, P.ha, 8);
+  if (P.grip !== P.ha) s += seg(P.ha, P.grip, 5);
+  return s;
+}
+function drawFront(P){
+  let s = '';
+  for (const k of ['L', 'R']) s += seg(P['hip' + k], P['kn' + k], 9) + seg(P['kn' + k], P['an' + k], 9);
+  s += `<path d="M${fix(P.shL[0])} ${fix(P.shL[1])} L${fix(P.shR[0])} ${fix(P.shR[1])} L${fix(P.hipR[0] + 3)} ${fix(P.hipR[1])} L${fix(P.hipL[0] - 3)} ${fix(P.hipL[1])}Z" fill="var(--dm-ink)" stroke="var(--dm-ink)" stroke-width="6" stroke-linejoin="round"/>`;
+  s += circ(P.head, 11, 'var(--dm-ink)');
+  for (const k of ['L', 'R']) s += seg(P['sh' + k], P['el' + k], 8) + seg(P['el' + k], P['ha' + k], 8);
+  return s;
+}
+
+// ---------- schemi di movimento ----------
+// ogni schema: {v:'s'|'f', A, B, back(P), fore(P,eq)} ; back = attrezzi dietro la figura, fore = davanti
+const stand = {root:['an', 100, G - 2], t:0, th:0, sh:0, ua:0, fa:0};
+const S = (base, a, b) => [{...base, ...a}, {...base, ...b}];
+const T = {};
+T.squat = {A:{...stand, root:['an', 96, G - 2], t:5, ua:-40, fa:175}, B:{...stand, root:['an', 96, G - 2], t:40, th:80, sh:-32, ua:-25, fa:165}, fore:(P, eq) => eq === 'bil' ? plate(P.ha) : ''};
+T.frontsquat = {A:{...stand, root:['an', 96, G - 2], t:4, ua:70, fa:215}, B:{...stand, root:['an', 96, G - 2], t:24, th:86, sh:-40, ua:85, fa:230}, fore:P => plate(P.ha)};
+T.goblet = {A:{...stand, root:['an', 96, G - 2], t:4, ua:20, fa:160}, B:{...stand, root:['an', 96, G - 2], t:22, th:88, sh:-38, ua:40, fa:175}, fore:P => dumb(P.ha)};
+T.hack = {A:{...stand, root:['an', 110, G - 2], t:-8, ua:30, fa:150}, B:{...stand, root:['an', 110, G - 2], t:5, th:88, sh:-35, ua:40, fa:160}, back:P => pad(P.hip, P.sh, -9)};
+T.legpress = {A:{root:['hip', 84, 148], t:-55, th:160, sh:70, ua:30, fa:30}, B:{root:['hip', 84, 148], t:-55, th:122, sh:122, ua:30, fa:30},
+  back:P => pad(P.hip, add(P.hip, tdir(-55), 60), -9) + seg([60, 160], [120, 160], 5, EQC), fore:P => { const d = dir(122), n = [-d[1], d[0]]; return seg(add(P.an, n, -18), add(P.an, n, 18), 6, EQC); }};
+T.lunge = {A:{root:['an', 128, G - 2], t:0, th:8, sh:0, th2:-22, sh2:-22, ft2:40, ua:0, fa:0}, B:{root:['an', 128, G - 2], t:4, th:85, sh:-10, th2:-4, sh2:-85, ft2:80, ua:0, fa:0}, fore:(P, eq) => hold(eq, P.ha)};
+T.bulgarian = {A:{root:['an', 132, G - 2], t:4, th:12, sh:-2, th2:-28, sh2:-105, ft2:60, ua:0, fa:0}, B:{root:['an', 132, G - 2], t:10, th:85, sh:-12, th2:-2, sh2:-115, ft2:70, ua:0, fa:0}, back:() => bench(30, 78, 140), fore:P => dumb(P.ha)};
+T.legext = {A:{root:['hip', 92, 132], t:-8, th:90, sh:5, ua:15, fa:20}, B:{root:['hip', 92, 132], t:-8, th:90, sh:88, ua:15, fa:20}, back:P => pad(P.hip, P.sh, -9) + rect(70, 138, 62, 8) + seg([100, 146], [100, G], 4, EQC), fore:P => circ(add(P.an, [0, -2]), 6, EQC)};
+T.seatcurl = {A:{root:['hip', 92, 132], t:-8, th:90, sh:85, ua:15, fa:20}, B:{root:['hip', 92, 132], t:-8, th:90, sh:-15, ua:15, fa:20}, back:P => pad(P.hip, P.sh, -9) + rect(70, 138, 62, 8) + seg([100, 146], [100, G], 4, EQC), fore:P => circ(add(P.an, [4, 4]), 6, EQC) + rect(P.kn[0] - 22, P.kn[1] - 16, 26, 7)};
+T.lyingcurl = {A:{root:['hip', 112, 132], t:90, th:-90, sh:-90, ua:150, fa:110}, B:{root:['hip', 112, 132], t:90, th:-90, sh:-168, ua:150, fa:110}, back:() => bench(40, 175, 140), fore:P => circ(add(P.an, [0, -6]), 6, EQC)};
+T.rdl = {A:{...stand, root:['an', 92, G - 2], th:4, sh:-3}, B:{...stand, root:['an', 92, G - 2], t:75, th:20, sh:-8}, fore:(P, eq) => hold(eq, P.ha)};
+T.deadlift = {A:{...stand, root:['an', 88, G - 2], t:72, th:70, sh:-25}, B:{...stand, root:['an', 88, G - 2], t:0, th:2, sh:0}, fore:P => plate(P.ha)};
+T.hipthrust = {A:{root:['an', 146, G - 2], t:-70, th:120, sh:-6, ua:70, fa:70}, B:{root:['an', 146, G - 2], t:-95, th:95, sh:-6, ua:95, fa:95}, back:() => bench(22, 66, 152), fore:(P, eq) => eq === 'bil' ? plate(add(P.hip, [0, -12])) : dumb(add(P.hip, [0, -6]))};
+T.calf = {A:{...stand, root:['toe', 104, G - 14], ft:0}, B:{...stand, root:['toe', 104, G - 14], ft:55}, back:() => rect(88, G - 12, 34, 12)};
+T.calfm = {A:{...stand, root:['toe', 104, G - 14], ft:0, ua:-30, fa:170}, B:{...stand, root:['toe', 104, G - 14], ft:55, ua:-30, fa:170}, back:() => rect(88, G - 12, 34, 12), fore:P => rect(P.sh[0] - 14, P.sh[1] - 11, 24, 8)};
+T.calfseat = {A:{root:['toe', 132, G - 14], t:0, th:90, sh:0, ft:0, ua:30, fa:90}, B:{root:['toe', 132, G - 14], t:0, th:90, sh:0, ft:50, ua:30, fa:90}, back:P => rect(P.hip[0] - 18, P.hip[1] + 5, 40, 8) + rect(118, G - 12, 30, 12), fore:P => rect(P.kn[0] - 10, P.kn[1] - 14, 22, 8)};
+T.bench = {A:{root:['hip', 120, 132], t:-90, th:62, sh:0, ua:180, fa:180}, B:{root:['hip', 120, 132], t:-90, th:62, sh:0, ua:10, fa:175}, back:() => bench(38, 126, 138), fore:(P, eq) => hold(eq, P.ha)};
+T.incline = {A:{root:['hip', 112, 140], t:-58, th:85, sh:-5, ua:172, fa:172}, B:{root:['hip', 112, 140], t:-58, th:85, sh:-5, ua:18, fa:168}, back:P => pad(P.hip, add(P.sh, P.td, 14), -10) + bench(86, 132, 146), fore:(P, eq) => hold(eq, P.ha)};
+T.benchfly = {A:{root:['hip', 120, 132], t:-90, th:62, sh:0, ua:180, fa:180}, B:{root:['hip', 120, 132], t:-90, th:62, sh:0, ua:232, fa:125}, back:() => bench(38, 126, 138), fore:P => dumb(P.ha)};
+T.skull = {A:{root:['hip', 120, 132], t:-90, th:62, sh:0, ua:192, fa:188}, B:{root:['hip', 120, 132], t:-90, th:62, sh:0, ua:192, fa:282}, back:() => bench(38, 126, 138), fore:P => plate(P.ha)};
+T.chestpress = {A:{root:['hip', 78, 140], t:-6, th:90, sh:0, ua:25, fa:100}, B:{root:['hip', 78, 140], t:-6, th:90, sh:0, ua:88, fa:88}, back:P => pad(P.hip, add(P.sh, P.td, 14), -9) + rect(58, 146, 52, 8) + seg([84, 154], [84, G], 4, EQC), fore:P => handle(P.ha)};
+T.press = {A:{...stand, root:['an', 100, G - 2], ua:15, fa:175}, B:{...stand, root:['an', 100, G - 2], ua:176, fa:178}, fore:(P, eq) => hold(eq, P.ha)};
+T.seatpress = {A:{root:['hip', 92, 140], t:0, th:90, sh:0, ua:15, fa:175}, B:{root:['hip', 92, 140], t:0, th:90, sh:0, ua:176, fa:178}, back:P => pad(P.hip, add(P.sh, P.td, 14), -9) + rect(72, 146, 46, 8) + seg([94, 154], [94, G], 4, EQC), fore:(P, eq) => hold(eq, P.ha)};
+T.dip = {A:{root:['ha', 112, 112], t:8, th:12, sh:-55, ua:360, fa:0}, B:{root:['ha', 112, 112], t:24, th:15, sh:-60, ua:205, fa:-5}, back:() => rect(86, 110, 64, 6) + seg([140, 116], [140, G], 4, EQC)};
+T.pushup = {A:{root:['ha', 150, G - 2], t:65, ua:0, fa:0, th:-65, sh:-65, ft:70}, B:{root:['ha', 150, G - 2], t:86, ua:-120, fa:45, th:-86, sh:-86, ft:80}};
+T.row = {A:{...stand, root:['an', 92, G - 2], t:65, th:22, sh:-8}, B:{...stand, root:['an', 92, G - 2], t:65, th:22, sh:-8, ua:-70, fa:0}, fore:(P, eq) => hold(eq, P.ha)};
+T.row1 = {A:{root:['an', 70, G - 2], t:82, th:15, sh:-6, ua:0, fa:0, ua2:2, fa2:0}, B:{root:['an', 70, G - 2], t:82, th:15, sh:-6, ua:-75, fa:0, ua2:2, fa2:0}, back:P => bench(P.ha2[0] - 14, P.ha2[0] + 40, P.ha2[1] + 3), fore:P => dumb(P.ha)};
+T.seatrow = {A:{root:['hip', 66, 168], t:18, th:82, sh:70, ua:90, fa:90}, B:{root:['hip', 66, 168], t:-6, th:82, sh:70, ua:-50, fa:85}, back:P => rect(48, 174, 40, 8) + seg([60, 182], [60, G], 4, EQC), fore:P => cable(P.ha, [188, 170]) + handle(P.ha)};
+T.chestrow = {A:{...stand, root:['an', 96, G - 2], t:45, th:8, sh:-4}, B:{...stand, root:['an', 96, G - 2], t:45, th:8, sh:-4, ua:-62, fa:0}, back:P => pad(add(P.hip, P.td, 18), add(P.sh, P.td, 6), 10), fore:(P, eq) => hold(eq, P.ha)};
+T.pulldown = {A:{root:['hip', 92, 140], t:-10, th:90, sh:0, ua:175, fa:176}, B:{root:['hip', 92, 140], t:-14, th:90, sh:0, ua:22, fa:172}, back:() => rect(72, 146, 46, 8) + seg([94, 154], [94, G], 4, EQC), fore:P => cable(P.ha, [P.ha[0], 2]) + handle(P.ha) + rect(P.kn[0] - 12, P.kn[1] - 14, 22, 7)};
+T.pullover = {A:{...stand, root:['an', 82, G - 2], t:18, th:6, sh:-3, ua:158, fa:162}, B:{...stand, root:['an', 82, G - 2], t:18, th:6, sh:-3, ua:2, fa:2}, fore:P => cable(P.ha, [184, 14]) + handle(P.ha)};
+T.facepull = {A:{...stand, root:['an', 84, G - 2], t:-6, ua:90, fa:90}, B:{...stand, root:['an', 84, G - 2], t:-6, ua:258, fa:150}, fore:P => cable(P.ha, [190, 56]) + handle(P.ha)};
+T.curl = {A:{...stand, root:['an', 96, G - 2], ua:0, fa:4}, B:{...stand, root:['an', 96, G - 2], ua:-6, fa:150}, fore:(P, eq) => hold(eq, P.ha) + (eq === 'cav' ? cable(P.ha, [150, G - 4]) : '')};
+T.inclinecurl = {A:{root:['hip', 100, 140], t:-35, th:88, sh:-5, ua:-12, fa:-10}, B:{root:['hip', 100, 140], t:-35, th:88, sh:-5, ua:-12, fa:140}, back:P => pad(P.hip, add(P.sh, P.td, 14), -10) + bench(80, 124, 146), fore:P => dumb(P.ha)};
+T.preacher = {A:{root:['hip', 78, 140], t:12, th:90, sh:0, ua:42, fa:46}, B:{root:['hip', 78, 140], t:12, th:90, sh:0, ua:42, fa:168}, back:P => rect(70, 146, 40, 8) + seg([88, 154], [88, G], 4, EQC), fore:P => pad(P.sh, P.el, 7) + plate(P.ha)};
+T.pushdown = {A:{...stand, root:['an', 92, G - 2], t:10, ua:2, fa:160}, B:{...stand, root:['an', 92, G - 2], t:10, ua:2, fa:6}, fore:P => cable(P.ha, [150, 6]) + handle(P.ha)};
+T.ohext = {A:{...stand, root:['an', 104, G - 2], t:22, th:6, sh:-4, ua:162, fa:318}, B:{...stand, root:['an', 104, G - 2], t:22, th:6, sh:-4, ua:162, fa:168}, fore:(P, eq) => eq === 'cav' ? cable(P.ha, [10, 150]) + handle(P.ha) : dumb(P.ha)};
+T.ohextseat = {A:{root:['hip', 96, 140], t:0, th:90, sh:0, ua:172, fa:320}, B:{root:['hip', 96, 140], t:0, th:90, sh:0, ua:172, fa:176}, back:() => bench(74, 120, 146), fore:P => dumb(P.ha)};
+T.crunch = {A:{root:['hip', 104, 176], t:-90, th:140, sh:32, ua:90, fa:90}, B:{root:['hip', 104, 176], t:-58, th:140, sh:32, ua:58, fa:58}};
+T.cablecrunch = {A:{root:['hip', 104, 148], t:12, th:0, sh:-90, ft:90, ua:150, fa:205}, B:{root:['hip', 104, 148], t:78, th:0, sh:-90, ft:90, ua:220, fa:270}, fore:P => cable(P.ha, [124, 2]) + handle(P.ha)};
+T.legraise = {A:{root:['ha', 104, 24], t:0, th:0, sh:0, ua:180, fa:180}, B:{root:['ha', 104, 24], t:-6, th:96, sh:96, ua:180, fa:180}, back:() => seg([60, 22], [160, 22], 5, EQC)};
+T.abwheel = {A:{root:['kn', 42, G - 3], t:62, th:-15, sh:-90, ft:90, ua:0, fa:0}, B:{root:['kn', 42, G - 3], t:82, th:-55, sh:-90, ft:90, ua:66, fa:66}, fore:P => circ(add(P.ha, [0, 4]), 9, 'none', `stroke="${W}" stroke-width="5"`)};
+T.hyper = {A:{root:['hip', 104, 118], t:158, th:-55, sh:-55, ua:-158, fa:-40}, B:{root:['hip', 104, 118], t:80, th:-55, sh:-55, ua:-80, fa:40}, back:P => rect(92, 122, 26, 10) + seg([104, 132], [70, G], 4, EQC) + circ(add(P.an, [4, 2]), 5, EQC)};
+T.wristcurl = {A:{root:['hip', 82, 140], t:18, th:90, sh:0, ua:28, fa:90, hd:40}, B:{root:['hip', 82, 140], t:18, th:90, sh:0, ua:28, fa:90, hd:160}, back:() => rect(62, 146, 44, 8) + seg([84, 154], [84, G], 4, EQC), fore:P => dumb(P.grip)};
+// vista frontale
+const fstand = {a:8, f:8, l:4, lk:0};
+T.latraise = {v:'f', A:{...fstand}, B:{...fstand, a:86, f:92}, fore:(P, eq) => ['L', 'R'].map(k => eq === 'cav' ? cable(P['ha' + k], [k === 'L' ? 150 : 50, G - 4]) + handle(P['ha' + k]) : dumb(P['ha' + k])).join('')};
+T.fly = {v:'f', A:{...fstand, a:86, f:96}, B:{...fstand, a:24, f:-48}, fore:P => ['L', 'R'].map(k => cable(P['ha' + k], [k === 'L' ? 8 : 192, 40]) + handle(P['ha' + k])).join('')};
+T.pecdeck = {v:'f', A:{...fstand, seat:true, a:86, f:96}, B:{...fstand, seat:true, a:24, f:-48}, back:() => rect(78, 50, 44, 82, 'var(--dm-eq)', 6), fore:P => ['L', 'R'].map(k => handle(P['ha' + k])).join('')};
+T.revfly = {v:'f', A:{...fstand, seat:true, a:24, f:-48}, B:{...fstand, seat:true, a:88, f:94}, back:() => rect(78, 50, 44, 82, 'var(--dm-eq)', 6), fore:P => ['L', 'R'].map(k => handle(P['ha' + k])).join('')};
+T.shrug = {v:'f', A:{...fstand, sy:0, shY0:62}, B:{...fstand, sy:9, shY0:62}, fore:P => dumb(P.haL) + dumb(P.haR)};
+T.pulldownf = {v:'f', A:{...fstand, seat:true, a:150, f:162}, B:{...fstand, seat:true, a:48, f:168}, fore:P => seg(add(P.haL, [-8, 0]), add(P.haR, [8, 0]), 5, EQC) + cable([100, (P.haL[1] + P.haR[1]) / 2], [100, 2]) + rect(70, P.knL[1] - 4, 60, 7)};
+T.pullup = {v:'f', A:{root:'hands', hx:34, hy:24, a:166, f:170, l:2, lk:0}, B:{root:'hands', hx:34, hy:24, a:52, f:168, l:4, lk:18}, back:() => seg([30, 24], [170, 24], 5, EQC)};
+T.abd = {v:'f', A:{...fstand, seat:true, a:12, f:20, l:4}, B:{...fstand, seat:true, a:12, f:20, l:36}, back:() => rect(70, 128, 60, 10), fore:P => rect(P.knL[0] - 12, P.knL[1] - 6, 8, 16) + rect(P.knR[0] + 4, P.knR[1] - 6, 8, 16)};
+T.add = {v:'f', A:{...fstand, seat:true, a:12, f:20, l:36}, B:{...fstand, seat:true, a:12, f:20, l:4}, back:() => rect(70, 128, 60, 10), fore:P => rect(P.knL[0] + 4, P.knL[1] - 6, 8, 16) + rect(P.knR[0] - 12, P.knR[1] - 6, 8, 16)};
+
+const MAP = {
+  panca_piana:['bench','bil'], panca_incl:['incline','bil'], panca_man:['bench','man'], panca_incl_man:['incline','man'], chest_press:['chestpress','mac'],
+  croci_man:['benchfly','man'], croci_cavi:['fly','cav'], pec_deck:['pecdeck','mac'], dip:['dip'], piegamenti:['pushup'],
+  trazioni:['pullup'], lat_machine:['pulldownf','cav'], lat_presa_stretta:['pulldown','cav'], rematore_bil:['row','bil'], rematore_man:['row1','man'],
+  pulley:['seatrow','cav'], rematore_mac:['chestrow','mac'], rematore_panca_incl:['chestrow','man'], pullover_cavo:['pullover','cav'],
+  scrollate_man:['shrug','man'], military:['press','bil'], lento_man:['seatpress','man'], shoulder_press_mac:['seatpress','mac'],
+  alzate_lat:['latraise','man'], alzate_lat_cavo:['latraise','cav'], alzate_post:['latraise','man'], face_pull:['facepull','cav'], reverse_pec:['revfly','mac'],
+  curl_bil:['curl','bil'], curl_man:['curl','man'], hammer:['curl','man'], curl_panca_incl:['inclinecurl','man'], curl_cavo:['curl','cav'], curl_scott:['preacher','bil'],
+  pushdown:['pushdown','cav'], estensioni_sopra:['ohext','cav'], french:['skull','bil'], estensioni_man:['ohextseat','man'], panca_stretta:['bench','bil'],
+  squat:['squat','bil'], front_squat:['frontsquat','bil'], leg_press:['legpress','mac'], hack_squat:['hack','mac'], goblet:['goblet','man'],
+  affondi:['lunge','man'], bulgaro:['bulgarian','man'], leg_ext:['legext','mac'], stacco:['deadlift','bil'], rdl:['rdl','bil'], rdl_man:['rdl','man'],
+  leg_curl_sdraiato:['lyingcurl','mac'], leg_curl_seduto:['seatcurl','mac'], hip_thrust:['hipthrust','bil'], hip_thrust_man:['hipthrust','man'],
+  abductor:['abd','mac'], adductor:['add','mac'], iperestensioni:['hyper'], calf_piedi:['calfm','mac'], calf_seduto:['calfseat','mac'], calf_man:['calf','man'],
+  crunch_cavo:['cablecrunch','cav'], leg_raise:['legraise'], ab_wheel:['abwheel'], crunch:['crunch'], wrist_curl:['wristcurl','man']
+};
+
+function lerpPose(A, B, t){
+  const o = {};
+  for (const k in A) {
+    const a = A[k], b = B[k];
+    if (typeof a === 'number' && typeof b === 'number') o[k] = lerp(a, b, t);
+    else if (Array.isArray(a)) o[k] = typeof a[1] === 'number' ? [a[0], lerp(a[1], b[1], t), lerp(a[2], b[2], t)] : a;
+    else o[k] = a;
+  }
+  return o;
+}
+function frame(id, t){
+  const m = MAP[id]; if (!m) return '';
+  const tp = T[m[0]], eq = m[1] || '';
+  const pose = lerpPose(tp.A, tp.B, t);
+  const P = tp.v === 'f' ? front(pose) : side(pose);
+  return seg([4, G + 1], [196, G + 1], 2, 'var(--dm-ground)') + (tp.back ? tp.back(P, eq) : '') + (tp.v === 'f' ? drawFront(P) : drawSide(P)) + (tp.fore ? tp.fore(P, eq) : '');
+}
+const STYLE = '--dm-ink:var(--ink);--dm-eq:color-mix(in srgb,var(--mute) 55%,transparent);--dm-w:var(--acc);--dm-bg:var(--card);--dm-ground:var(--line)';
+
+// gestore unico delle animazioni visibili
+const live = new Set(); let raf = 0, t0 = 0;
+const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function loop(ts){
+  raf = 0; if (!t0) t0 = ts;
+  for (const d of live) {
+    if (!d.el.isConnected) { live.delete(d); continue; }
+    const per = 2600, ph = ((ts - t0) % per) / per, p = ph < .5 ? ph * 2 : 2 - ph * 2;
+    const e = (1 - Math.cos(Math.PI * Math.min(1, p * 1.12))) / 2;
+    d.svg.innerHTML = frame(d.id, e);
+  }
+  if (live.size) raf = requestAnimationFrame(loop);
+}
+window.DEMO = {
+  has: id => !!MAP[id],
+  // crea una demo animata dentro el
+  mount(el, id, {size} = {}){
+    if (!MAP[id]) return false;
+    el.innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="Animazione dell'esercizio" style="${STYLE};width:100%;height:100%;display:block">${frame(id, reduce ? 1 : 0)}</svg>`;
+    if (reduce) return true;
+    const d = {el, id, svg:el.firstChild}; live.add(d);
+    if (!raf) raf = requestAnimationFrame(loop);
+    return true;
+  },
+  still: (id, t = .55) => MAP[id] ? `<svg viewBox="0 0 200 200" aria-hidden="true" style="${STYLE};width:100%;height:100%;display:block">${frame(id, t)}</svg>` : '',
+  _frame: frame, _map: MAP
+};
+})();

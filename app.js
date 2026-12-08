@@ -343,7 +343,7 @@ function editItem(day, ii){
 function exListHTML(q, mus){
   const ql = q.trim().toLowerCase();
   const l = allEx().filter(e => (!mus || e.m.includes(mus) || e.s.includes(mus)) && (!ql || e.n.toLowerCase().includes(ql)));
-  return l.map(e => `<li class="li" data-ex="${e.id}" role="button" tabindex="0" style="cursor:pointer"><div class="tx"><b>${esc(e.n)}</b><small>${esc(e.m.join(', '))} · ${esc(EQ[e.eq] || '')}</small></div></li>`).join('') || '<li class="empty">Nessun esercizio trovato.</li>';
+  return l.map(e => `<li class="li" data-ex="${e.id}" role="button" tabindex="0" style="cursor:pointer">${window.DEMO?.has(e.id) ? `<span class="thumb">${DEMO.still(e.id)}</span>` : ''}<div class="tx"><b>${esc(e.n)}</b><small>${esc(e.m.join(', '))} · ${esc(EQ[e.eq] || '')}</small></div></li>`).join('') || '<li class="empty">Nessun esercizio trovato.</li>';
 }
 function filterBar(){ return `<input class="inp" id="q" placeholder="Cerca esercizio" autocomplete="off" style="margin-bottom:10px"><div class="chips" id="mf" style="margin-bottom:6px"><button class="chip" data-m="" aria-pressed="true">Tutti</button>${MUSCLES.map(m => `<button class="chip" data-m="${m}" aria-pressed="false">${m}</button>`).join('')}</div>`; }
 function bindFilter(root, listEl, onPick){
@@ -380,7 +380,7 @@ function cardHTML(it, i){
   const head = nextIdx < 0 ? `<span class="tgt" style="color:var(--ok)">Completato</span>` :
     nr ? `<span class="tgt">${nr.w ? fnum(nr.w,2) + ' kg' : 'corpo libero'} × ${nr.r}</span><span class="sub">serie ${nextIdx+1} · RIR ${it.plan.rir}</span>` :
     `<span class="sub">Prima volta: scegli un peso con cui fai ${it.plan.lo}–${it.plan.hi} reps lasciandone ${it.plan.rir} in riserva.</span>`;
-  return `<div class="ex" id="ex${i}"><div class="exh"><div class="tx"><button class="nm" data-info="${it.ex}"><h3>${esc(exName(it.ex))}</h3></button><div class="sub">${it.plan.lo}–${it.plan.hi} reps · RIR ${it.plan.rir} · recupero ${mmss(it.plan.rest)}</div></div><button class="ib" data-emenu="${i}" aria-label="Opzioni esercizio">${IDOTS}</button></div>
+  return `<div class="ex" id="ex${i}"><div class="exh">${window.DEMO?.has(it.ex) ? `<button class="thumb" data-info="${it.ex}" data-demo="${it.ex}" aria-label="Guarda come si fa"></button>` : ''}<div class="tx"><button class="nm" data-info="${it.ex}"><h3>${esc(exName(it.ex))}</h3></button><div class="sub">${it.plan.lo}–${it.plan.hi} reps · RIR ${it.plan.rir} · recupero ${mmss(it.plan.rest)}</div></div><button class="ib" data-emenu="${i}" aria-label="Opzioni esercizio">${IDOTS}</button></div>
   <div class="goal">${head}</div>${nr?.note ? `<div class="note">${esc(nr.note)}</div>` : ''}${it.note ? `<div class="sub" style="font-style:italic">“${esc(it.note)}”</div>` : ''}
   <table class="sets"><colgroup><col class="c1"><col class="c2"><col><col><col class="c5"><col class="c6"></colgroup><thead><tr><th>#</th><th>Prec.</th><th>kg</th><th>Reps</th><th>RIR</th><th><span style="position:absolute;left:-9999px">Fatto</span></th></tr></thead><tbody>
   ${it.sets.map((s, si) => { const p = prev[si]; const r = recs[si];
@@ -444,6 +444,7 @@ function bindCards(){
   w.querySelectorAll('[data-addset]').forEach(b => { if (b.dataset.b) return; b.dataset.b = 1; b.onclick = () => { const i = +b.dataset.addset; A.items[i].sets.push({w:'', r:'', rir:null, done:false}); save(); redrawCard(i); }; });
   w.querySelectorAll('[data-rmset]').forEach(b => { if (b.dataset.b) return; b.dataset.b = 1; b.onclick = () => { const i = +b.dataset.rmset; A.items[i].sets.pop(); save(); redrawCard(i); }; });
   w.querySelectorAll('[data-info]').forEach(b => { if (b.dataset.b) return; b.dataset.b = 1; b.onclick = () => exInfo(b.dataset.info); });
+  w.querySelectorAll('[data-demo]').forEach(b => { if (b.dataset.dm) return; b.dataset.dm = 1; DEMO.mount(b, b.dataset.demo); });
   w.querySelectorAll('[data-emenu]').forEach(b => { if (b.dataset.b) return; b.dataset.b = 1; b.onclick = () => exMenu(+b.dataset.emenu); });
 }
 function exMenu(i){
@@ -621,13 +622,14 @@ function exInfo(id){
   const e = EXM[id]; if (!e) return;
   const pts = exSeries(id, 'e1').filter(p => p.y > 0); const last = lastSession(id);
   const yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(e.v || e.n);
-  openModal(shh(e.n) + `<div style="margin:-4px 0 12px">${e.m.map(m => `<span class="tag" style="background:var(--acc);color:#fff">${esc(m)}</span>`).join('')}${e.s.map(m => `<span class="tag">${esc(m)}</span>`).join('')}<span class="tag">${esc(EQ[e.eq])}</span><span class="tag">${e.t === 'c' ? 'multiarticolare' : 'monoarticolare'}</span></div>
+  openModal(shh(e.n) + (window.DEMO?.has(id) ? `<div class="demo" id="xdemo"></div><p class="democap">Animazione dimostrativa del movimento</p>` : '') + `<div style="margin:-4px 0 12px">${e.m.map(m => `<span class="tag" style="background:var(--acc);color:#fff">${esc(m)}</span>`).join('')}${e.s.map(m => `<span class="tag">${esc(m)}</span>`).join('')}<span class="tag">${esc(EQ[e.eq])}</span><span class="tag">${e.t === 'c' ? 'multiarticolare' : 'monoarticolare'}</span></div>
   ${e.x.length ? `<h3 style="font-size:22px;margin-bottom:6px">Esecuzione</h3><ol class="steps">${e.x.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
   ${e.e.length ? `<h3 style="font-size:22px;margin:12px 0 6px">Errori comuni</h3><ul class="steps">${e.e.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
   <a class="btn blk" href="${yt}" target="_blank" rel="noopener" style="margin:14px 0;text-decoration:none;color:var(--ink)">Guarda i video su YouTube</a>
   ${pts.length ? `<h3 style="font-size:22px;margin-bottom:6px">Il tuo massimale stimato</h3><div class="fig" id="xfig" style="height:180px"></div>` : ''}
   ${last ? `<p class="sub">Ultima volta, ${fdate(last.wk.date,{day:'numeric',month:'long'})}: ${last.sets.map(s => (s.w ? fnum(s.w,2) : 'cl') + '×' + s.r).join(', ')}</p>` : ''}
   ${H.ai ? '<button class="btn blk" id="xask" style="margin-bottom:10px">Chiedi al coach su questo esercizio</button>' : ''}${e.custom ? '<button class="btn dng blk" id="xdel">Elimina esercizio personalizzato</button>' : ''}`, sh => {
+    if (sh.querySelector('#xdemo')) DEMO.mount(sh.querySelector('#xdemo'), id);
     if (pts.length) lineChart(sh.querySelector('#xfig'), pts, 'kg');
     sh.querySelector('#xask')?.addEventListener('click', () => { closeModal(); H.askAbout(`Ho un dubbio su «${e.n}»: `); });
     sh.querySelector('#xdel')?.addEventListener('click', () => confirmBox('Eliminare "' + e.n + '"? Resterà nello storico come esercizio rimosso.', 'Elimina', () => { S.custom = S.custom.filter(x => x.id !== id); buildEx(); save(); render(); }));

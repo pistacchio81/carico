@@ -46,7 +46,7 @@ h1,h2,h3{font-family:var(--disp);font-weight:700;line-height:1.05;margin:0;text-
 .ib:active{background:var(--card2)}
 .ib svg{width:24px;height:24px}
 </style>
-<header class="top"><div class="brand"><i></i>Carico</div><span class="sp"></span>
+<header class="top"><div class="brand"><img src="icon-192.png" alt="" width="30" height="30" style="border-radius:8px">Carico</div><span class="sp"></span>
 <button class="ib" id="btnSettings" aria-label="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 
@@ -174,6 +174,10 @@ tr.done input,tr.done select{background:color-mix(in srgb,var(--ok) 14%,var(--ca
 .cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mute);gap:3px}
 .cols div i{width:100%;max-width:28px;background:var(--blue);border-radius:4px 4px 0 0;min-height:2px}
 .steps{margin:0;padding-left:20px}.steps li{margin-bottom:6px}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:var(--r);height:230px;margin-bottom:6px;padding:6px}
+.democap{font-size:13px;color:var(--mute);margin:0 0 14px;text-align:center}
+.thumb{flex:none;width:48px;height:48px;border-radius:10px;background:var(--card2);padding:2px;border:0;cursor:pointer}
+.exh .thumb{width:58px;height:58px}
 </style>
 <style>
 .chat{display:flex;flex-direction:column;height:calc(100dvh - 230px - env(safe-area-inset-bottom) - env(safe-area-inset-top));min-height:360px}
@@ -205,6 +209,7 @@ tr.done input,tr.done select{background:color-mix(in srgb,var(--ok) 14%,var(--ca
 <div id="md" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
 <div id="toast" role="status"></div>
 <script src="exercises.js"></script>
+<script src="demos.js"></script>
 <script src="coach.js"></script>
 <script src="app.js"></script>
 </body>
