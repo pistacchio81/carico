@@ -99,13 +99,14 @@ a{color:var(--blue)}
 <main id="view" aria-live="polite"></main>
 
 <style>
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
-nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px;justify-content:center;text-decoration:none;color:var(--mute);font-size:12px;font-weight:600;border-radius:10px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px;justify-content:center;text-decoration:none;color:var(--mute);font-size:11.5px;font-weight:600;border-radius:10px}
 nav.tabs a svg{width:24px;height:24px}
 nav.tabs a[aria-current=page]{color:var(--acc)}
 </style>
 <nav class="tabs" aria-label="Sezioni">
 <a href="#oggi" data-t="oggi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h20M5 8v8M8 6v12M16 6v12M19 8v8"/></svg>Oggi</a>
+<a href="#coach" data-t="coach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>Coach</a>
 <a href="#piano" data-t="piano"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Piano</a>
 <a href="#storico" data-t="storico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Storico</a>
 <a href="#progressi" data-t="progressi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Progressi</a>
@@ -174,9 +175,37 @@ tr.done input,tr.done select{background:color-mix(in srgb,var(--ok) 14%,var(--ca
 .cols div i{width:100%;max-width:28px;background:var(--blue);border-radius:4px 4px 0 0;min-height:2px}
 .steps{margin:0;padding-left:20px}.steps li{margin-bottom:6px}
 </style>
+<style>
+.chat{display:flex;flex-direction:column;height:calc(100dvh - 230px - env(safe-area-inset-bottom) - env(safe-area-inset-top));min-height:360px}
+.chat.insheet{height:72vh}
+.msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px 10px;overscroll-behavior:contain}
+.hello{padding:18px 4px}.hello h2{font-size:28px;margin-bottom:6px}
+.bub{max-width:88%;padding:10px 14px;border-radius:16px;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+.bub p{margin:0 0 6px}.bub p:last-child{margin:0}.bub ul,.bub ol{margin:4px 0 6px;padding-left:20px}.bub li{margin-bottom:3px}
+.bub.me{align-self:flex-end;background:var(--ink);color:var(--bg);border-bottom-right-radius:4px}
+.bub.ai{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.dots{display:inline-flex;gap:4px;padding:4px 0}.dots i{width:7px;height:7px;border-radius:50%;background:var(--mute);animation:bl 1s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes bl{50%{opacity:.25}}
+.prop{align-self:stretch;background:var(--card);border:2px solid var(--blue);border-radius:16px;padding:12px 14px}
+.prop .ph{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-family:var(--disp);font-size:22px}
+.prop .ph .sub{font-family:Barlow,sans-serif;font-size:13px}
+.prop .pd{margin-top:8px}.prop .pd>b{font-family:var(--disp);font-size:18px}
+.prop ul{list-style:none;margin:4px 0 0;padding:0}.prop li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;padding:5px 0;border-top:1px solid var(--line);font-size:15px}
+.prop li small{flex-basis:100%;color:var(--mute);font-size:13px}.prop li .num{font-size:16px}
+.pst{margin-top:10px;font-weight:700;font-size:14px;color:var(--ok)}.pst.rejected,.pst.stale{color:var(--mute)}
+.sugg{padding:6px 0}
+.cin{display:flex;align-items:flex-end;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:5px}
+.cin textarea{flex:1;border:0;background:transparent;resize:none;font-size:16px;padding:10px 6px;max-height:140px;outline:none}
+.cin .send{width:44px;height:44px;border-radius:14px;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;flex:none}
+.cin .send svg{width:22px;height:22px}
+.cin .send.stop{background:var(--ink)}.cin .send.stop svg{display:none}.cin .send.stop::after{content:"";width:14px;height:14px;background:var(--bg);border-radius:3px}
+#mic.on{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.syncl{font-size:13px;color:var(--mute);margin:-4px 0 10px}
+</style>
 <div id="md" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
 <div id="toast" role="status"></div>
 <script src="exercises.js"></script>
+<script src="coach.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

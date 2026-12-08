@@ -3,7 +3,8 @@
 const KEY = 'carico.v1';
 const DEF = {v:1, profile:null,
   settings:{inc:{bil:2.5,man:2,mac:5,cav:2.5,cor:2.5}, rest:{c:150,i:90}, deload:false, sound:true, vibe:true, theme:'auto'},
-  plans:[], activePlan:null, nextDay:0, workouts:[], active:null, measures:[], custom:[]};
+  plans:[], activePlan:null, nextDay:0, workouts:[], active:null, measures:[], custom:[], coachNotes:[], chat:[]};
+const H = {state(){}, putWorkout(){}, delWorkout(){}, putMeasure(){}, delMeasure(){}, replaceAll(){}, download:null, ai:false};
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
 if (!S) S = structuredClone(DEF);
@@ -11,7 +12,7 @@ else {
   const d = structuredClone(DEF);
   S = {...d, ...S, settings:{...d.settings, ...(S.settings||{}), inc:{...d.settings.inc, ...((S.settings||{}).inc||{})}, rest:{...d.settings.rest, ...((S.settings||{}).rest||{})}}};
 }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) { toast('Spazio pieno: esporta un backup'); } }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} H.state(); }
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e) {}
 
 // ============ UTILITÀ ============
@@ -194,7 +195,7 @@ function generatePlan(pr){
 }
 
 // ============ ROUTING ============
-const VIEWS = {oggi:vOggi, piano:vPiano, storico:vStorico, progressi:vProgressi, esercizi:vEsercizi};
+const VIEWS = {oggi:vOggi, coach:() => H.viewCoach ? H.viewCoach() : ($('#view').innerHTML = '<h1 class="ttl">Coach</h1><div class="empty">Il coach funziona quando apri Carico dentro Claude.</div>'), piano:vPiano, storico:vStorico, progressi:vProgressi, esercizi:vEsercizi};
 let cur = 'oggi';
 function route(){
   const h = location.hash.slice(1); cur = VIEWS[h] ? h : 'oggi';
@@ -221,7 +222,7 @@ function vOggi(){
     h += `<div class="card hero"><div class="row"><div class="tx" style="flex:1"><h2 class="h2" style="margin:0">Allenamento in corso</h2><div class="sub">${esc(S.active.name)} · iniziato ${new Date(S.active.start).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</div></div><button class="btn pri" id="resume">Riprendi</button></div></div>`;
   }
   if (!S.profile && !S.plans.length) {
-    h += `<div class="card hero"><h2 class="h2" style="font-size:32px">Costruiamo il tuo piano</h2><p class="sub" style="margin:0 0 16px">Rispondi a poche domande: obiettivo, giorni, durata e attrezzatura. Ti preparo un programma con serie, ripetizioni e recuperi, e a ogni allenamento ti dico che peso usare.</p><button class="btn pri blk" id="wiz">Crea il mio piano</button></div>
+    h += `<div class="card hero"><h2 class="h2" style="font-size:32px">Costruiamo il tuo piano</h2><p class="sub" style="margin:0 0 16px">Rispondi a poche domande: obiettivo, giorni, durata e attrezzatura. ${H.ai ? 'Claude prepara il programma su misura, poi puoi rivederlo con lui in chat. ' : 'Ti preparo un programma con serie, ripetizioni e recuperi. '}A ogni allenamento ti dico che peso usare.</p><button class="btn pri blk" id="wiz">Crea il mio piano</button></div>
     <div class="card"><b>Preferisci fare da solo?</b><p class="sub" style="margin:4px 0 12px">Puoi registrare un allenamento libero o costruire un piano a mano dalla sezione Piano.</p><button class="btn blk" id="free">Inizia un allenamento libero</button></div>`;
   } else if (pl && pl.days.length) {
     const di = pickDay ?? (S.nextDay % pl.days.length);
@@ -263,13 +264,16 @@ function wizard(){
   <label class="f"><span>Muscoli su cui insistere (facoltativo)</span><div class="seg" data-multi="prio">${['petto','dorsali','spalle','bicipiti','tricipiti','quadricipiti','femorali','glutei','polpacci','addome'].map(m => `<button type="button" data-v="${m}" aria-pressed="${(p.prio||[]).includes(m)}">${m}</button>`).join('')}</div></label>
   <div class="grid2"><label class="f"><span>Sesso</span><select class="inp" name="sex"><option value="m"${p.sex==='m'?' selected':''}>Uomo</option><option value="f"${p.sex==='f'?' selected':''}>Donna</option><option value="x"${p.sex==='x'?' selected':''}>Preferisco non dirlo</option></select></label>
   <label class="f"><span>Peso corporeo (kg)</span><input class="inp" name="bw" inputmode="decimal" value="${esc(fnum(p.bw,1))}"></label></div>
-  <button class="btn pri blk" type="submit">Genera il piano</button></form>`, sh => {
+  <label class="f"><span>Altro da sapere (facoltativo)</span><textarea class="inp" name="extra" rows="3" placeholder="Infortuni, esercizi che ami o vuoi evitare, macchine che hai, orari…">${esc(p.extra || '')}</textarea></label>
+  ${H.ai ? '<button class="btn pri blk" type="submit" data-ai="1">Crea il piano con Claude</button><button class="btn blk ghost" type="submit" data-ai="0" style="margin-top:8px">Genera subito senza Claude</button>' : '<button class="btn pri blk" type="submit" data-ai="0">Genera il piano</button>'}</form>`, sh => {
     sh.querySelectorAll('.seg[data-k]').forEach(g => g.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); p[g.dataset.k] = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v; }));
     sh.querySelector('[data-multi]').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); p.prio = [...sh.querySelectorAll('[data-multi] [aria-pressed=true]')].map(x => x.dataset.v); });
     sh.querySelector('#wf').onsubmit = e => {
       e.preventDefault(); const f = e.target;
-      p.sex = f.sex.value; p.bw = pnum(f.bw.value);
-      S.profile = {...p}; const plan = generatePlan(S.profile);
+      p.sex = f.sex.value; p.bw = pnum(f.bw.value); p.extra = f.extra.value.trim();
+      S.profile = {...p};
+      if (e.submitter?.dataset.ai === '1' && H.ai) { save(); closeModal(); location.hash = 'coach'; setTimeout(() => H.planFromWizard(S.profile), 50); return; }
+      const plan = generatePlan(S.profile);
       S.plans.push(plan); S.activePlan = plan.id; S.nextDay = 0; pickDay = null; save(); closeModal();
       toast('Piano creato'); location.hash = 'piano'; render();
     };
@@ -285,7 +289,7 @@ function vPiano(){
     h += `<div class="row" style="margin-bottom:12px"><div style="flex:1"><h2 class="h2" style="margin:0">${esc(pl.name)}</h2><div class="sub">${pl.days.length} giorni · creato il ${fdate(pl.created,{day:'numeric',month:'long',year:'numeric'})}</div></div><button class="ib" id="plMenu" aria-label="Opzioni piano">${IDOTS}</button></div>`;
     pl.days.forEach((d, di) => {
       h += `<div class="card"><div class="row"><h3 style="flex:1;font-size:24px">${esc(d.name)}</h3><button class="ib" data-dmenu="${di}" aria-label="Opzioni giorno">${IDOTS}</button></div>
-      <ul class="list">${d.items.map((it, ii) => `<li class="li" data-item="${di}:${ii}" role="button" tabindex="0" style="cursor:pointer"><div class="tx"><b>${esc(exName(it.ex))}</b><small>${esc(EXM[it.ex]?.m.join(', ') || '')}</small></div><span class="num" style="font-size:20px">${it.sets} × ${it.lo}–${it.hi}</span><span class="tag">RIR ${it.rir}</span></li>`).join('') || '<li class="li sub">Vuoto</li>'}</ul>
+      <ul class="list">${d.items.map((it, ii) => `<li class="li" data-item="${di}:${ii}" role="button" tabindex="0" style="cursor:pointer"><div class="tx"><b>${esc(exName(it.ex))}</b><small>${esc(it.note || EXM[it.ex]?.m.join(', ') || '')}</small></div><span class="num" style="font-size:20px">${it.sets} × ${it.lo}–${it.hi}</span><span class="tag">RIR ${it.rir}</span></li>`).join('') || '<li class="li sub">Vuoto</li>'}</ul>
       <button class="btn sm ghost" data-add="${di}" style="margin-top:6px">+ Aggiungi esercizio</button></div>`;
     });
     h += `<button class="btn blk" id="addDay">+ Aggiungi giorno</button>`;
@@ -358,7 +362,7 @@ function startWorkout(pl, di){
   if (S.active) { openWorkout(); return; }
   const day = pl ? pl.days[di] : null;
   S.active = {id:uid(), start:Date.now(), date:dstr(), planId:pl?.id || null, dayIdx:pl ? di : null, name:day ? day.name : 'Allenamento libero',
-    items:(day ? day.items : []).map(it => ({ex:it.ex, plan:{lo:it.lo, hi:it.hi, rir:it.rir, rest:it.rest}, note:'', sets:Array.from({length:it.sets}, () => ({w:'', r:'', rir:null, done:false}))})),
+    items:(day ? day.items : []).map(it => ({ex:it.ex, plan:{lo:it.lo, hi:it.hi, rir:it.rir, rest:it.rest}, note:it.note || '', sets:Array.from({length:it.sets}, () => ({w:'', r:'', rir:null, done:false}))})),
     restEnd:null, restDur:0};
   save(); openWorkout();
 }
@@ -391,7 +395,7 @@ function cardHTML(it, i){
 function drawWorkout(){
   const A = S.active; if (!A) return closeWorkout();
   const w = $('#wk');
-  w.innerHTML = `<div class="wkh"><button class="ib" id="wkMin" aria-label="Riduci">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>'}</button><div class="tx"><b>${esc(A.name)}</b><span class="sub" id="wkClock"></span></div><button class="btn pri sm" id="wkEnd">Termina</button></div>
+  w.innerHTML = `<div class="wkh"><button class="ib" id="wkMin" aria-label="Riduci">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>'}</button><div class="tx"><b>${esc(A.name)}</b><span class="sub" id="wkClock"></span></div>${H.ai ? '<button class="btn sm" id="wkAsk">Chiedi</button>' : ''}<button class="btn pri sm" id="wkEnd">Termina</button></div>
   <div class="wkb">${S.settings.deload ? '<div class="card" style="border-color:var(--blue)"><b>Settimana di scarico attiva</b><div class="sub">Pesi ridotti del 15%. Disattivala nelle impostazioni.</div></div>' : ''}
   <div id="cards">${A.items.map(cardHTML).join('')}</div>${A.items.length ? '' : '<div class="empty">Aggiungi il primo esercizio.</div>'}
   <button class="btn blk" id="wkAdd">+ Aggiungi esercizio</button>
@@ -399,6 +403,7 @@ function drawWorkout(){
   <div class="rest" id="rest"><div class="bar" id="restBar"></div><div class="t"><small>Recupero</small><span id="restT">0:00</span></div><button id="rM">−15</button><button id="rP">+15</button><button id="rS">Salta</button></div>`;
   w.querySelector('#wkMin').onclick = closeWorkout;
   w.querySelector('#wkEnd').onclick = finishWorkout;
+  w.querySelector('#wkAsk')?.addEventListener('click', () => H.openCoachSheet());
   w.querySelector('#wkAdd').onclick = () => pickExercise(ex => { const e = EXM[ex]; const c = e.t === 'c'; A.items.push({ex, plan:{lo:c?6:10, hi:c?10:15, rir:2, rest:c?S.settings.rest.c:S.settings.rest.i}, note:'', sets:[0,1,2].map(() => ({w:'', r:'', rir:null, done:false}))}); save(); drawWorkout(); });
   w.querySelector('#wkDiscard').onclick = () => confirmBox('Annullare l’allenamento? Le serie registrate verranno perse.', 'Annulla allenamento', () => { S.active = null; save(); closeWorkout(); });
   w.querySelector('#rM').onclick = () => { A.restEnd -= 15000; save(); restTick(); };
@@ -490,7 +495,7 @@ function finishWorkout(){
     });
     const wk = {id:A.id, date:A.date, start:A.start, end:Date.now(), planId:A.planId, dayIdx:A.dayIdx, name:A.name, prs:prs.map(p => p.ex),
       items:A.items.map(it => ({ex:it.ex, note:it.note, plan:it.plan, sets:it.sets.filter(s => s.done).map(s => ({w:s.w, r:s.r, rir:s.rir, done:true, rec:s.rec||null}))})).filter(it => it.sets.length)};
-    S.workouts.push(wk);
+    S.workouts.push(wk); H.putWorkout(wk);
     const pl = S.plans.find(p => p.id === A.planId);
     if (pl && A.dayIdx != null) S.nextDay = (A.dayIdx + 1) % pl.days.length;
     S.active = null; pickDay = null; save(); closeWorkout();
@@ -521,7 +526,7 @@ function wDetail(id){
   ${w.items.map(it => `<div class="card"><b>${esc(exName(it.ex))}</b>${(w.prs||[]).includes(it.ex) ? ' <span class="tag" style="color:var(--acc)">PR</span>' : ''}${it.note ? `<div class="sub">“${esc(it.note)}”</div>` : ''}
   <ul class="list">${it.sets.map((s, i) => `<li class="li" style="padding:6px 0"><span class="num" style="width:24px">${i+1}</span><span class="num" style="flex:1;font-size:20px">${s.w ? fnum(s.w,2) + ' kg' : 'corpo libero'} × ${s.r}</span>${s.rir != null ? `<span class="tag">RIR ${s.rir}</span>` : ''}${s.w ? `<small class="sub">e1RM ${fnum(e1(s.w,s.r),1)}</small>` : ''}</li>`).join('')}</ul></div>`).join('')}
   <button class="btn dng blk" id="wdel">Elimina allenamento</button>`, sh => {
-    sh.querySelector('#wdel').onclick = () => confirmBox('Eliminare questo allenamento dallo storico?', 'Elimina', () => { S.workouts = S.workouts.filter(x => x !== w); save(); render(); });
+    sh.querySelector('#wdel').onclick = () => confirmBox('Eliminare questo allenamento dallo storico?', 'Elimina', () => { S.workouts = S.workouts.filter(x => x !== w); H.delWorkout(w.id); save(); render(); });
   });
 }
 
@@ -597,9 +602,9 @@ function vProgressi(){
   }
   if ($('#mfig')) lineChart($('#mfig'), ms.filter(m => m[measKey] != null).map(m => ({t:pdate(m.date).getTime(), y:m[measKey]})), MEASU[measKey]);
   $('#mk').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { measKey = b.dataset.k; render(); } };
-  v.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => confirmBox('Eliminare questa misura?', 'Elimina', () => { S.measures = S.measures.filter(m => m.id !== b.dataset.mdel); save(); render(); }));
+  v.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => confirmBox('Eliminare questa misura?', 'Elimina', () => { S.measures = S.measures.filter(m => m.id !== b.dataset.mdel); H.delMeasure(b.dataset.mdel); save(); render(); }));
   $('#madd').onclick = () => openModal(shh('Nuova misura') + `<form id="mf2"><label class="f"><span>Data</span><input class="inp" type="date" name="date" value="${dstr()}" max="${dstr()}"></label><div class="grid2">${Object.keys(MEAS).map(k => `<label class="f"><span>${MEAS[k]} (${MEASU[k]})</span><input class="inp" name="${k}" inputmode="decimal"></label>`).join('')}</div><button class="btn pri blk" type="submit">Salva</button></form>`, sh => {
-    sh.querySelector('#mf2').onsubmit = e => { e.preventDefault(); const f = e.target; const m = {id:uid(), date:f.date.value || dstr()}; let any = false; Object.keys(MEAS).forEach(k => { const n = pnum(f[k].value); if (n != null) { m[k] = n; any = true; } }); if (!any) { toast('Inserisci almeno un valore'); return; } S.measures.push(m); if (m.bw && S.profile) S.profile.bw = m.bw; save(); closeModal(); render(); };
+    sh.querySelector('#mf2').onsubmit = e => { e.preventDefault(); const f = e.target; const m = {id:uid(), date:f.date.value || dstr()}; let any = false; Object.keys(MEAS).forEach(k => { const n = pnum(f[k].value); if (n != null) { m[k] = n; any = true; } }); if (!any) { toast('Inserisci almeno un valore'); return; } S.measures.push(m); H.putMeasure(m); if (m.bw && S.profile) S.profile.bw = m.bw; save(); closeModal(); render(); };
   });
 }
 
@@ -622,14 +627,16 @@ function exInfo(id){
   <a class="btn blk" href="${yt}" target="_blank" rel="noopener" style="margin:14px 0;text-decoration:none;color:var(--ink)">Guarda i video su YouTube</a>
   ${pts.length ? `<h3 style="font-size:22px;margin-bottom:6px">Il tuo massimale stimato</h3><div class="fig" id="xfig" style="height:180px"></div>` : ''}
   ${last ? `<p class="sub">Ultima volta, ${fdate(last.wk.date,{day:'numeric',month:'long'})}: ${last.sets.map(s => (s.w ? fnum(s.w,2) : 'cl') + '×' + s.r).join(', ')}</p>` : ''}
-  ${e.custom ? '<button class="btn dng blk" id="xdel">Elimina esercizio personalizzato</button>' : ''}`, sh => {
+  ${H.ai ? '<button class="btn blk" id="xask" style="margin-bottom:10px">Chiedi a Claude su questo esercizio</button>' : ''}${e.custom ? '<button class="btn dng blk" id="xdel">Elimina esercizio personalizzato</button>' : ''}`, sh => {
     if (pts.length) lineChart(sh.querySelector('#xfig'), pts, 'kg');
+    sh.querySelector('#xask')?.addEventListener('click', () => { closeModal(); H.askAbout(`Ho un dubbio su «${e.n}»: `); });
     sh.querySelector('#xdel')?.addEventListener('click', () => confirmBox('Eliminare "' + e.n + '"? Resterà nello storico come esercizio rimosso.', 'Elimina', () => { S.custom = S.custom.filter(x => x.id !== id); buildEx(); save(); render(); }));
   });
 }
 
 // ============ IMPOSTAZIONI ============
 function download(name, text, type){
+  if (H.download) { H.download(name, text); return; }
   try { const b = new Blob([text], {type}); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); } catch(e) { toast('Download non disponibile qui'); }
 }
 function toCSV(){
@@ -650,7 +657,7 @@ $('#btnSettings').onclick = () => {
   <div class="grid2">${Object.keys(EQ).map(k => `<label class="f"><span>${EQ[k]}</span><input class="inp" data-inc="${k}" inputmode="decimal" value="${fnum(st.inc[k],2)}"></label>`).join('')}</div>
   <div class="grid2"><label class="f"><span>Recupero multiarticolari (s)</span><input class="inp" id="rc" inputmode="numeric" value="${st.rest.c}"></label><label class="f"><span>Recupero monoarticolari (s)</span><input class="inp" id="ri" inputmode="numeric" value="${st.rest.i}"></label></div>
   <label class="f"><span>Tema</span><div class="seg" id="sth">${[['auto','Automatico'],['light','Chiaro'],['dark','Scuro']].map(([k,l]) => `<button data-v="${k}" aria-pressed="${st.theme===k}">${l}</button>`).join('')}</div></label>
-  <h3 style="font-size:22px;margin:6px 0 4px">Dati</h3><p class="sub" style="margin:0 0 8px">I dati restano solo su questo telefono. Esporta un backup ogni tanto.</p>
+  <h3 style="font-size:22px;margin:6px 0 4px">Dati</h3><p class="sub" style="margin:0 0 8px" id="syncSt">${esc(H.syncText || 'I dati restano solo su questo dispositivo. Esporta un backup ogni tanto.')}</p>
   <div class="row" style="margin-bottom:10px"><button class="btn sm" id="bexp">Esporta backup</button><button class="btn sm" id="bimp">Importa backup</button><button class="btn sm" id="bcsv">Esporta CSV</button><input type="file" id="bfile" accept=".json,application/json" hidden></div>
   <button class="btn sm dng" id="breset">Cancella tutti i dati</button>
   <button class="btn pri blk" id="sok" style="margin-top:16px">Salva</button>`, sh => {
@@ -668,14 +675,18 @@ $('#btnSettings').onclick = () => {
     sh.querySelector('#bexp').onclick = () => download(`carico-backup-${dstr()}.json`, JSON.stringify(S), 'application/json');
     sh.querySelector('#bcsv').onclick = () => download(`carico-serie-${dstr()}.csv`, '﻿' + toCSV(), 'text/csv');
     sh.querySelector('#bimp').onclick = () => sh.querySelector('#bfile').click();
-    sh.querySelector('#bfile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.workouts)) throw 0; confirmBox(`Sostituire i dati attuali con il backup (${d.workouts.length} allenamenti)?`, 'Importa', () => { S = {...structuredClone(DEF), ...d}; buildEx(); save(); applyTheme(); render(); toast('Backup importato'); }); } catch(err) { toast('File non valido'); } };
-    sh.querySelector('#breset').onclick = () => confirmBox('Cancellare tutti i dati? Allenamenti, piani e misure andranno persi.', 'Cancella tutto', () => { S = structuredClone(DEF); buildEx(); save(); applyTheme(); location.hash = 'oggi'; render(); });
+    sh.querySelector('#bfile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.workouts)) throw 0; confirmBox(`Sostituire i dati attuali con il backup (${d.workouts.length} allenamenti)?`, 'Importa', () => { S = {...structuredClone(DEF), ...d}; buildEx(); save(); H.replaceAll(); applyTheme(); render(); toast('Backup importato'); }); } catch(err) { toast('File non valido'); } };
+    sh.querySelector('#breset').onclick = () => confirmBox('Cancellare tutti i dati? Allenamenti, piani e misure andranno persi.', 'Cancella tutto', () => { S = structuredClone(DEF); buildEx(); save(); H.replaceAll(); applyTheme(); location.hash = 'oggi'; render(); });
   });
 };
 
 // ============ AVVIO ============
+window.APP = {H, DEF, get S(){ return S; }, set S(v){ S = v; }, save, render, route, toast, openModal, closeModal, shh, confirmBox, buildEx, exName, get EXM(){ return EXM; }, allEx,
+  recommend, lastSession, e1, wVol, wSets, weekKey, dstr, pdate, fdate, fnum, pnum, esc, uid, drawWorkout, activePlan, generatePlan, applyTheme,
+  wkOpen: () => $('#wk').classList.contains('on'), get cur(){ return cur; }};
+if (window.COACH_INIT) window.COACH_INIT(window.APP);
 route();
 if (S.active) openWorkout();
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { navigator.serviceWorker.register('sw.js').catch(() => {}); }
+if (!window.claude && 'serviceWorker' in navigator && location.protocol.startsWith('http')) { navigator.serviceWorker.register('sw.js').catch(() => {}); }
 window.__carico = {recommend, stepFrom, generatePlan, get S(){ return S; }};
 }
